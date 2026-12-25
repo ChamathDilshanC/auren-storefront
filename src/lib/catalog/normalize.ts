@@ -1,0 +1,119 @@
+/**
+ * @file normalize.ts
+ * @description Validates untrusted catalog JSON at the API boundary and normalises it into the
+ * storefront's `Catalog` shape (published content only, display order, active currencies).
+ * @author ChamathDilshanC
+ * @created 2026-12-24
+ * @lastModified 2026-12-24
+ * @module storefront/catalog
+ */
+
+import type { Catalog, Currency, Look, Product, StoreSettings, TagSide } from "./types";
+
+type Json = Record<string, unknown>;
+
+const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null;
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isString = (value: unknown): value is string => typeof value === "string";
+const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(isString);
+const byOrder = (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order;
+
+function parseSettings(raw: unknown): StoreSettings | null {
+  if (!isObject(raw)) return null;
+  const { store_name, free_shipping_threshold_usd, shipping_fee_usd, shipping_note } = raw;
+  if (!isString(store_name) || !isFiniteNumber(free_shipping_threshold_usd)) return null;
+  if (!isFiniteNumber(shipping_fee_usd) || !isString(shipping_note)) return null;
+  return { store_name, free_shipping_threshold_usd, shipping_fee_usd, shipping_note };
+}
+
+function parseCurrency(raw: unknown): Currency | null {
+  if (!isObject(raw)) return null;
+  const { code, symbol, rate, decimals, sort_order, is_active } = raw;
+  if (!isString(code) || !isString(symbol) || !isFiniteNumber(rate) || rate <= 0) return null;
+  if (!isFiniteNumber(decimals) || !isFiniteNumber(sort_order) || typeof is_active !== "boolean") return null;
+  return { code, symbol, rate, decimals, sort_order, is_active };
+}
+
+function parseProduct(raw: unknown, lookId: string): Product | null {
+  if (!isObject(raw)) return null;
+  const numbers = ["sort_order", "price_usd", "hotspot_x", "hotspot_y", "crop_zoom"] as const;
+  const strings = ["id", "code", "title", "colour_name", "description", "composition", "fit_care"] as const;
+  if (!numbers.every((key) => isFiniteNumber(raw[key]))) return null;
+  if (!strings.every((key) => isString(raw[key]))) return null;
+  if (!isStringArray(raw.swatches) || !isStringArray(raw.sizes) || raw.sizes.length === 0) return null;
+  const side: TagSide = raw.tag_side === "right" ? "right" : "left";
+  return {
+    id: raw.id as string,
+    look_id: isString(raw.look_id) ? raw.look_id : lookId,
+    sort_order: raw.sort_order as number,
+    code: raw.code as string,
+    title: raw.title as string,
+    price_usd: raw.price_usd as number,
+    hotspot_x: raw.hotspot_x as number,
+    hotspot_y: raw.hotspot_y as number,
+    tag_side: side,
+    colour_name: raw.colour_name as string,
+    swatches: raw.swatches,
+    crop_zoom: raw.crop_zoom as number,
+    description: raw.description as string,
+    composition: raw.composition as string,
+    fit_care: raw.fit_care as string,
+    sizes: raw.sizes,
+    is_published: raw.is_published !== false,
+  };
+}
+
+function parseLook(raw: unknown): Look | null {
+  if (!isObject(raw)) return null;
+  const numbers = ["sort_order", "image_width", "image_height", "box_x0", "box_y0", "box_x1", "box_y1"] as const;
+  const strings = ["id", "slug", "collab_primary", "collab_partner", "season", "image_url", "size_range"] as const;
+  if (!numbers.every((key) => isFiniteNumber(raw[key]))) return null;
+  if (!strings.every((key) => isString(raw[key]))) return null;
+  if (!Array.isArray(raw.products)) return null;
+  const id = raw.id as string;
+  const products = raw.products
+    .map((item) => parseProduct(item, id))
+    .filter((product): product is Product => product !== null && product.is_published)
+    .sort(byOrder);
+  return {
+    id,
+    slug: raw.slug as string,
+    sort_order: raw.sort_order as number,
+    collab_primary: raw.collab_primary as string,
+    collab_partner: raw.collab_partner as string,
+    season: raw.season as string,
+    image_url: raw.image_url as string,
+    image_width: raw.image_width as number,
+    image_height: raw.image_height as number,
+    box_x0: raw.box_x0 as number,
+    box_y0: raw.box_y0 as number,
+    box_x1: raw.box_x1 as number,
+    box_y1: raw.box_y1 as number,
+    size_range: raw.size_range as string,
+    is_published: raw.is_published !== false,
+    products,
+  };
+}
+
+/**
+ * Validates and normalises catalog JSON. Malformed looks, products or currencies are dropped
+ * individually; the whole payload is rejected only when the settings or the lists are missing
+ * or when no published look remains (the lookbook needs at least one slide).
+ * @param raw - Parsed JSON from the API or the bundled seed.
+ * @returns The normalised catalog, or `null` when the payload is unusable.
+ */
+export function normalizeCatalog(raw: unknown): Catalog | null {
+  if (!isObject(raw) || !Array.isArray(raw.currencies) || !Array.isArray(raw.looks)) return null;
+  const settings = parseSettings(raw.settings);
+  if (!settings) return null;
+  const currencies = raw.currencies
+    .map(parseCurrency)
+    .filter((currency): currency is Currency => currency !== null && currency.is_active)
+    .sort(byOrder);
+  const looks = raw.looks
+    .map(parseLook)
+    .filter((look): look is Look => look !== null && look.is_published)
+    .sort(byOrder);
+  if (looks.length === 0) return null;
+  return { settings, currencies, looks };
+}

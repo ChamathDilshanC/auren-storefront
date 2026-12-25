@@ -1,0 +1,66 @@
+/*
+ * File: globals.css
+ * Description: Tailwind base layer, AUREN design tokens and page-level rules (the page never
+ *   scrolls; reduced-motion users get instant transitions).
+ * Author: ChamathDilshanC
+ * Created: 2026-12-24
+ * Last Modified: 2026-12-24
+ */
+
+@import "tailwindcss";
+
+:root {
+  --bg: #e4e4e4;
+  --ink: #0d0d0d;
+  --mute: #8b8b8b;
+  --line: rgba(0, 0, 0, 0.12);
+  --blue: #1747e6;
+  --tag: rgba(250, 250, 250, 0.78);
+  --ease: cubic-bezier(0.77, 0, 0.18, 1);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  --exit: cubic-bezier(0.7, 0, 0.84, 0);
+  --pad: clamp(16px, 2.6vw, 38px);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-blue: var(--blue);
+  --font-sans: var(--font-inter-tight), "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--ink);
+  color: #c4c4c4;
+}
+
+/* Reduced motion: the engine zeroes its own durations; this covers CSS transitions and keyframes.
+   !important is required to beat component-level timing (documented in CODING_STANDARDS). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
