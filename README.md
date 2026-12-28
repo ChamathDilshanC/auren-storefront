@@ -25,7 +25,7 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Currencies with counting price transitions; bag and currency persisted in `localStorage` | Implemented · Verified (browser, Vitest) |
 | Store default currency (LKR in the seed) and live daily exchange rates supplied by the API | Implemented · Verified (browser, Vitest) |
 | Checkout: delivery or pickup, contact and address validation, order summary, currency switch | Implemented · Verified (browser, Vitest) |
-| One-screen checkout on desktop (details · payment · summary with the pay button); fixed pay bar on phones | Implemented · Verified (browser at 1920, 1366, 1280, 1100, 1000 and 390 px) |
+| One-screen checkout on desktop (details · payment · summary with the pay button), roomy on tall screens and compact on short ones; fixed pay bar on phones | Implemented · Verified (browser at 2304, 1920, 1536, 1440, 1366, 1280, 1100, 1000, 430, 390 and 360 px) |
 | Payments: test-mode card (test numbers only), cash on delivery, pay at pickup; Koko, Mintpay, Payzy, Apple Pay, Google Pay and PayPal shown with their logos as under development | Implemented · Verified (browser, Vitest) |
 | Order confirmation with a printed, tear-off receipt (vendored Kokonut UI receipt printer) | Implemented · Verified (browser) |
 | Hold-to-zoom lens (200 ms, 2.4×), fullscreen (`F`), custom cursor, `?rec` mode, intro loader | Implemented · Verified (browser) |
@@ -172,19 +172,33 @@ when the order is confirmed.
 
 - The document still never scrolls. The checkout scrolls inside its own fixed container,
   with a sticky header.
-- The header (56 px: back link, "Checkout", test-mode pill) and page share one centred
-  column up to 1440 px wide. The side padding is `--pad`, or 48 px from 1280 px.
+- The header (64 px, 56 px when compact: back link, "Checkout", test-mode pill) and page
+  share one centred column up to 1440 px wide. The side padding is `--pad`, or 48 px from
+  1280 px.
+- **Two sizing tiers.** The checkout is roomy by default: 48 px inputs, 17 px section
+  titles, wide gaps and a 56 px desktop pay button. On short desktop screens (from 1100 px
+  wide and under 900 px tall) the `compact:` variant in `globals.css` tightens it to 40 px
+  inputs, 15 px titles and smaller gaps, so it still fits without scrolling. Phones and
+  tablets always get the roomy sizing.
 - **From 1100 px everything fits one screen:** delivery and contact, payment, and the order
   summary with the pay button sit in three columns (summary 360 px, 380 px from 1280 px).
-  Measured with two items in the bag: no scrolling at 1920 × 937, 1366 × 657 and
-  1280 × 720. Inline errors after a failed submit can add a little scroll.
+  The page fills the height under the header and centres in it, so tall screens frame it
+  with even space. Measured with two items in the bag: no scrolling at 2304 × 1029 (a
+  1536 px screen at 67 % zoom), 1920 × 937, 1536 × 864, 1440 × 900, 1366 × 657 and
+  1280 × 720. At 1100 × 700 about 35 px scroll. Inline errors after a failed submit can add a
+  little scroll.
 - The summary's item list scrolls inside itself past two items, so the total and pay
   button stay in view.
 - 900–1099 px: the form (one column) scrolls beside a sticky summary that holds the pay
   button. Below 900 px the summary collapses into a "Show order summary" bar above the
   form and the pay button moves to a fixed bar at the bottom.
-- Each form column is a size container: delivery and payment options sit two-up once the
-  column is 340 px wide, field pairs once it is 280 px.
+- Each form column is a size container: field pairs sit two-up once the column is 280 px
+  wide. Delivery and payment options stack as a list, and pair up only on tablets
+  (900–1099 px) and on compact screens once the column is 340 px wide. A paired option
+  narrower than 190 px hides its icon so the title stays on one line.
+- On phones, toasts sit above the fixed pay bar: the checkout sets `--toast-offset` (80 px)
+  through `:root:has([data-pay-bar])`, and the toaster reads it.
+- The back link and **Use test card** have padded hit areas of at least 24 px.
 - Inputs use 16 px text below 640 px so iOS does not zoom into them.
 
 ## Architecture
@@ -290,6 +304,14 @@ the currency switch, the confirmation with the printing receipt and the tear-off
 cleared in other tabs, and the lookbook's add-to-bag toasts. Desktop (2304 px) was checked
 in the window; 390, 640 and 900 px in same-origin iframes, with no horizontal overflow. A
 production build showed no `securitypolicyviolation` event during the whole flow.
+
+Later on 2026-12-28 the spacing tiers were checked in same-origin iframes (two items in the
+bag) at 2304 × 1029, 1920 × 937, 1536 × 864, 1440 × 900, 1366 × 657, 1280 × 720,
+1100 × 700, 1000 × 700, 430 × 932, 390 × 844 and 360 × 740. There was no horizontal
+overflow, and option titles stayed on one line. Phones (390 × 844) were also checked for
+the summary toggle, empty-submit focus with the error toast 15 px above the pay bar (also at
+360 and 430), and card, cash on delivery, pickup-by-card and pay-at-pickup orders through
+to the confirmation and receipt.
 
 Reduced motion was verified by unit test only. No assistive-technology run has been done
 yet (**Open Question**).

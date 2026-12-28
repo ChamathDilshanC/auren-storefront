@@ -5,9 +5,10 @@
  * @description The checkout page (demo): delivery or store pickup, contact and address, payment
  * (test-mode card, cash on delivery, pay at pickup; buy-now-pay-later providers and wallets
  * shown with their logos as under development) and the order summary. On desktop everything
- * fits one screen in three columns with the pay button in the summary; phones get a fixed pay
- * bar. Confirming runs a short simulated payment, clears the bag and shows the confirmation
- * with a printed receipt. Card details stay in component state: never sent, stored or logged.
+ * fits one screen in three columns with the pay button in the summary, roomy on tall screens
+ * and `compact:` on short ones; phones get a fixed pay bar. Confirming runs a short simulated
+ * payment, clears the bag and shows the confirmation with a printed receipt. Card details stay
+ * in component state: never sent, stored or logged.
  * @author ChamathDilshanC
  * @created 2026-12-28
  * @lastModified 2026-12-28
@@ -84,12 +85,12 @@ const PAYMENT_ICON: Record<PaymentId, typeof CardIcon> = { card: CardIcon, cod: 
 const FORM_ID = "checkout-form";
 /** Logo heights that give the upcoming providers a similar visual weight in their tiles. */
 const UPCOMING_LOGO_SIZE: Record<UpcomingMethodId, string> = {
-  koko: "h-5",
-  mintpay: "h-4",
-  payzy: "h-5",
-  "apple-pay": "h-6",
-  "google-pay": "h-5",
-  paypal: "h-[18px]",
+  koko: "h-6 compact:h-5",
+  mintpay: "h-[18px] compact:h-4",
+  payzy: "h-6 compact:h-5",
+  "apple-pay": "h-7 compact:h-6",
+  "google-pay": "h-6 compact:h-5",
+  paypal: "h-5 compact:h-[18px]",
 };
 /**
  * The header and page share one centred column: up to 1440 px wide, so wide screens keep
@@ -229,13 +230,13 @@ export function Checkout({ catalog }: CheckoutProps) {
   const Title = placed ? "p" : "h1";
 
   return (
-    <div ref={scrollRef} className="fixed inset-0 overflow-y-auto overscroll-contain bg-white text-ink">
-      <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur-md">
-        <div className={`${PAGE_COLUMN} grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-4`}>
+    <div ref={scrollRef} className="fixed inset-0 flex flex-col overflow-y-auto overscroll-contain bg-white text-ink">
+      <header className="sticky top-0 z-20 shrink-0 border-b border-line bg-white/90 backdrop-blur-md">
+        <div className={`${PAGE_COLUMN} grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-4 compact:h-14`}>
           <Link
             href="/"
             aria-label={`Back to the ${settings.store_name} lookbook`}
-            className="inline-flex items-center gap-2 justify-self-start text-[13px] font-semibold tracking-[0.02em] transition-colors hover:text-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            className="-my-2 inline-flex items-center gap-2 justify-self-start py-2 pr-2 text-[13px] font-semibold tracking-[0.02em] transition-colors hover:text-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <ArrowLeftIcon className="size-4" />
             {settings.store_name}
@@ -251,16 +252,21 @@ export function Checkout({ catalog }: CheckoutProps) {
         </div>
       </header>
 
-      <main className={`${PAGE_COLUMN} pt-5 pb-28 min-[900px]:pb-6`}>
+      {/* From 1100 px the page fills the height left under the header and centres in it, so
+          tall screens frame it with even space instead of leaving a gap below. */}
+      <main
+        className={`${PAGE_COLUMN} pt-6 pb-28 min-[900px]:pt-10 min-[900px]:pb-12 min-[1100px]:flex min-[1100px]:flex-1 min-[1100px]:flex-col min-[1100px]:justify-center compact:pt-5 compact:pb-6`}
+      >
         {placed ? (
           <OrderConfirmation order={placed} storeName={settings.store_name} />
         ) : ready && lines.length === 0 ? (
           <EmptyBag />
         ) : (
-          // Desktop (from 1100 px): details, payment and summary side by side, sized to fit one
-          // screen, with the pay button in the summary. Tablets: the form scrolls beside a sticky
-          // summary that holds the pay button. Phones: one column and a fixed pay bar.
-          <div className="grid grid-cols-1 items-start gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_340px] min-[900px]:gap-8 min-[1100px]:grid-cols-[minmax(0,1fr)_360px] min-[1280px]:grid-cols-[minmax(0,1fr)_380px] min-[1280px]:gap-10">
+          // Desktop (from 1100 px): details, payment and summary side by side with the pay button
+          // in the summary, fitting one screen (roomy when the screen is tall, `compact:` when it
+          // is short). Tablets: the form scrolls beside a sticky summary that holds the pay button.
+          // Phones: one column and a fixed pay bar.
+          <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_340px] min-[900px]:gap-10 min-[1100px]:grid-cols-[minmax(0,1fr)_360px] min-[1280px]:grid-cols-[minmax(0,1fr)_380px] min-[1280px]:gap-14 compact:gap-8">
             <OrderSummary
               className="min-[900px]:order-2"
               lines={lines}
@@ -274,7 +280,7 @@ export function Checkout({ catalog }: CheckoutProps) {
               action={
                 <div className="flex flex-col gap-3">
                   <PayButton label={submitLabel} total={total} placing={placing} disabled={placing || !ready} />
-                  <p className="flex items-start gap-2 text-[11.5px] leading-[1.5] text-soft">
+                  <p className="flex items-start gap-2 text-[12px] leading-[1.5] text-soft compact:text-[11.5px]">
                     <LockIcon className="mt-px size-3.5 shrink-0" />
                     {PAYMENT_NOTE[form.payment]}
                   </p>
@@ -287,14 +293,16 @@ export function Checkout({ catalog }: CheckoutProps) {
               noValidate
               onSubmit={placeOrder}
               aria-busy={placing}
-              className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-7 min-[900px]:order-1 min-[1100px]:grid-cols-2 min-[1280px]:gap-x-10"
+              className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-10 min-[900px]:order-1 min-[1100px]:grid-cols-2 min-[1280px]:gap-x-14 compact:gap-x-8 compact:gap-y-7"
             >
-              {/* Each column is a size container: two-up rows follow the column's own width. */}
-              <div className="@container flex min-w-0 flex-col gap-6">
+              {/* Each column is a size container: two-up rows follow the column's own width. The
+                  delivery and payment options stack as a list, and pair up only on tablets and
+                  on short desktop screens, where height is scarce. */}
+              <div className="@container flex min-w-0 flex-col gap-9 compact:gap-6">
                 <Section id="fulfilment" step={1} title="Delivery">
                   <fieldset>
                     <legend className="sr-only">Delivery method</legend>
-                    <div className="grid gap-2.5 @min-[340px]:grid-cols-2">
+                    <div className="grid gap-3 min-[900px]:max-[1099px]:grid-cols-2 compact:gap-2.5 compact:@min-[340px]:grid-cols-2">
                       <ChoiceCard
                         name="fulfilment"
                         value="delivery"
@@ -334,7 +342,7 @@ export function Checkout({ catalog }: CheckoutProps) {
                   step={2}
                   title={form.fulfilment === "delivery" ? "Contact and address" : "Contact"}
                 >
-                  <div className="grid gap-3 @min-[280px]:grid-cols-2">
+                  <div className="grid gap-4 @min-[280px]:grid-cols-2 compact:gap-3">
                     <TextField
                       id="contact-fullName"
                       label="Full name"
@@ -416,7 +424,7 @@ export function Checkout({ catalog }: CheckoutProps) {
                 </Section>
               </div>
 
-              <div className="@container flex min-w-0 flex-col gap-6">
+              <div className="@container flex min-w-0 flex-col gap-9 compact:gap-6">
                 <Section
                   id="payment"
                   step={3}
@@ -430,7 +438,7 @@ export function Checkout({ catalog }: CheckoutProps) {
                 >
                   <fieldset>
                     <legend className="sr-only">Payment method</legend>
-                    <div className="grid gap-2.5 @min-[340px]:grid-cols-2">
+                    <div className="grid gap-3 min-[900px]:max-[1099px]:grid-cols-2 compact:gap-2.5 compact:@min-[340px]:grid-cols-2">
                       {paymentOptionsFor(form.fulfilment).map((option) => {
                         const Icon = PAYMENT_ICON[option.id];
                         return (
@@ -465,7 +473,7 @@ export function Checkout({ catalog }: CheckoutProps) {
                       onFillTestCard={fillTestCard}
                     />
                   ) : (
-                    <p className="flex items-start gap-2.5 rounded-[3px] bg-paper px-3.5 py-3 text-[12.5px] leading-[1.5] text-soft">
+                    <p className="flex items-start gap-2.5 rounded-[3px] bg-paper px-4 py-3.5 text-[13px] leading-[1.5] text-soft compact:px-3.5 compact:py-3 compact:text-[12.5px]">
                       {form.payment === "cod" ? (
                         <CashIcon className="mt-px size-4 shrink-0 text-ink" />
                       ) : (
@@ -491,7 +499,10 @@ export function Checkout({ catalog }: CheckoutProps) {
 
       {showForm && (
         // Phones: the pay button stays in reach at the bottom of the screen.
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-[var(--pad)] py-2 backdrop-blur-md min-[900px]:hidden">
+        <div
+          data-pay-bar
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-[var(--pad)] py-2 backdrop-blur-md min-[900px]:hidden"
+        >
           <PayButton label={submitLabel} total={total} placing={placing} disabled={placing || !ready} />
         </div>
       )}
@@ -520,7 +531,7 @@ function PayButton({ label, total, placing, disabled }: PayButtonProps) {
       type="submit"
       form={FORM_ID}
       disabled={disabled}
-      className="inline-flex h-12 w-full items-center justify-between gap-6 rounded-[2px] bg-ink px-5 text-[13.5px] font-medium text-white transition-colors duration-300 hover:bg-[#2a2a2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-[#3a3a3a]"
+      className="inline-flex h-12 w-full items-center justify-between gap-6 rounded-[2px] bg-ink px-5 text-[14px] font-medium text-white transition-colors duration-300 hover:bg-[#2a2a2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-[#3a3a3a] min-[900px]:h-14 compact:h-12 compact:text-[13.5px]"
     >
       <span className="flex items-center gap-2.5">
         {placing && (
@@ -555,14 +566,14 @@ function CardNetworks() {
  */
 function UpcomingMethods() {
   return (
-    <div className="mt-1">
+    <div className="mt-2 compact:mt-1">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[11px] tracking-[0.16em] text-soft uppercase">More ways to pay</p>
         <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium tracking-[0.08em] whitespace-nowrap text-soft uppercase">
           Under development
         </span>
       </div>
-      <ul className="mt-2 grid grid-cols-3 gap-2">
+      <ul className="mt-2.5 grid grid-cols-3 gap-2.5 compact:mt-2 compact:gap-2">
         {UPCOMING_METHODS.map((method) => (
           <li key={method.id}>
             <button
@@ -571,7 +582,7 @@ function UpcomingMethods() {
               aria-label={`${method.label}, ${UPCOMING_KIND_LABEL[method.kind].toLowerCase()}: under development`}
               title={`${method.label}: under development`}
               onClick={() => notifyUnderDevelopment(method.label)}
-              className="grid h-10 w-full place-items-center rounded-[3px] border border-dashed border-black/20 bg-white px-2 transition-colors duration-200 hover:border-black/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="grid h-12 w-full place-items-center rounded-[3px] border border-dashed border-black/20 bg-white px-2 transition-colors duration-200 hover:border-black/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink compact:h-10"
             >
               <PaymentLogo id={method.id} className={UPCOMING_LOGO_SIZE[method.id]} />
             </button>
@@ -599,8 +610,8 @@ interface CardFieldsProps {
  */
 function CardFields({ card, errors, brand, onChange, onFillTestCard }: CardFieldsProps) {
   return (
-    <div className="grid gap-3 rounded-[3px] border border-black/15 p-3 @min-[280px]:grid-cols-2">
-      <p className="rounded-[2px] bg-[#fff8e6] px-3 py-2 text-[11.5px] leading-[1.45] text-[#6b4c00] @min-[280px]:col-span-2">
+    <div className="grid gap-4 rounded-[3px] border border-black/15 p-4 @min-[280px]:grid-cols-2 compact:gap-3 compact:p-3">
+      <p className="rounded-[2px] bg-[#fff8e6] px-3.5 py-2.5 text-[12px] leading-[1.45] text-[#6b4c00] @min-[280px]:col-span-2 compact:px-3 compact:py-2 compact:text-[11.5px]">
         Test card <span className="font-medium tabular-nums">{formatCardNumber(PRIMARY_TEST_CARD.number)}</span> · any
         future date · any CVC
       </p>
@@ -611,7 +622,7 @@ function CardFields({ card, errors, brand, onChange, onFillTestCard }: CardField
           <button
             type="button"
             onClick={onFillTestCard}
-            className="text-[11.5px] font-medium text-[#7a5600] underline decoration-[#7a5600]/40 underline-offset-2 transition-colors hover:decoration-[#7a5600] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a5600]"
+            className="-my-1.5 py-1.5 text-[11.5px] font-medium text-[#7a5600] underline decoration-[#7a5600]/40 underline-offset-2 transition-colors hover:decoration-[#7a5600] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a5600]"
           >
             Use test card
           </button>
