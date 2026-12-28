@@ -3,13 +3,14 @@
  * @description Tests the lookbook copy helpers.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
 import { describe, expect, it } from "vitest";
 
 import {
+  chipColumns,
   collabCaps,
   collabName,
   detailZoomLabel,
@@ -32,6 +33,13 @@ describe("format helpers", () => {
     expect(productName({ code: "AK 07", title: "Tech Trench" })).toBe("AK 07 Tech Trench");
     expect(collabName(look)).toBe("Asker × KODA");
     expect(collabCaps(look)).toBe("ASKER × KODA");
+  });
+
+  it("splits size chips into even rows", () => {
+    expect(chipColumns(1, 6)).toBe(1);
+    expect(chipColumns(4, 6)).toBe(4);
+    expect(chipColumns(6, 4)).toBe(3);
+    expect(chipColumns(12, 6)).toBe(6);
   });
 
   it("lists unique seasons in order of first appearance", () => {

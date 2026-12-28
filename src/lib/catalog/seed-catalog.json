@@ -47,6 +47,7 @@
           "description": "Oversized storm trench in a matte ripstop shell, with modular webbing straps, articulated sleeves and a stowable storm collar.",
           "composition": "Shell: 100% recycled polyamide ripstop. Lining: 100% polyester mesh. Webbing: polyester with matte-black alloy hardware.",
           "fit_care": "Oversized fit, take your usual size. Cold machine wash, line dry. Do not tumble dry.",
+          "category": "outerwear",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         },
@@ -65,7 +66,8 @@
           "description": "Lace-free tactical boot with a dual-strap closure, a moulded rubber lug sole and a padded neoprene collar.",
           "composition": "Upper: waxed leather and neoprene. Lining: recycled polyester. Sole: moulded rubber lug.",
           "fit_care": "True to size. Wipe clean with a damp cloth; condition the leather seasonally.",
-          "sizes": ["S", "M", "L", "XL"],
+          "category": "footwear",
+          "sizes": ["40", "41", "42", "43", "44", "45"],
           "is_published": true
         }
       ]
@@ -102,6 +104,7 @@
           "description": "Box-quilted parka in a water-repellent slate shell, with a funnel neck, a two-way zip and bonded hand-warmer pockets.",
           "composition": "Shell: 100% recycled polyester with DWR finish. Fill: 100% recycled synthetic insulation.",
           "fit_care": "Relaxed fit with room for layering. Machine wash at 30°C, tumble dry low to restore loft.",
+          "category": "outerwear",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         },
@@ -120,6 +123,7 @@
           "description": "Relaxed cargo trouser in brushed cotton twill with bellowed thigh pockets, articulated knees and toggled hems.",
           "composition": "98% organic cotton, 2% elastane twill.",
           "fit_care": "Relaxed, tapered leg. Machine wash cold inside out, line dry.",
+          "category": "bottoms",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         },
@@ -138,7 +142,8 @@
           "description": "Low-profile trail runner with a ripstop upper, a speed-lace system and a cushioned rubber outsole.",
           "composition": "Upper: polyamide ripstop and TPU overlays. Midsole: EVA foam. Outsole: rubber.",
           "fit_care": "True to size. Spot clean only; air dry away from direct heat.",
-          "sizes": ["S", "M", "L", "XL"],
+          "category": "footwear",
+          "sizes": ["40", "41", "42", "43", "44", "45"],
           "is_published": true
         }
       ]
@@ -175,6 +180,7 @@
           "description": "One-piece utility jumpsuit in heavyweight canvas with a detachable chest harness, utility loops and a two-way front zip.",
           "composition": "100% cotton canvas, 12 oz. Harness: nylon webbing with alloy buckles.",
           "fit_care": "Straight, roomy fit. Remove the harness and machine wash cold; line dry.",
+          "category": "dresses",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         },
@@ -193,7 +199,8 @@
           "description": "Mid-height field boot with a side-zip entry, a gusseted tongue and a shock-absorbing commando sole.",
           "composition": "Upper: full-grain leather. Lining: leather. Sole: rubber commando with EVA cushioning.",
           "fit_care": "True to size; half a size down for narrow feet. Brush clean and condition regularly.",
-          "sizes": ["S", "M", "L", "XL"],
+          "category": "footwear",
+          "sizes": ["40", "41", "42", "43", "44", "45"],
           "is_published": true
         }
       ]
@@ -230,6 +237,7 @@
           "description": "Double-layer wrap coat in a dry bone-white twill, with a detachable inner gilet, dropped shoulders and a tie belt.",
           "composition": "Outer: 70% wool, 30% polyamide twill. Gilet: 100% recycled polyester.",
           "fit_care": "Oversized, longline fit. Dry clean only.",
+          "category": "outerwear",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         },
@@ -248,6 +256,7 @@
           "description": "Wide-leg pleated trouser in crisp chalk poplin with an extended waistband and pressed front creases.",
           "composition": "100% organic cotton poplin.",
           "fit_care": "High rise, wide leg. Machine wash cold, iron on medium heat.",
+          "category": "bottoms",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         },
@@ -266,7 +275,8 @@
           "description": "Chunky cloud boot with a quilted nylon upper, a padded cuff and an ultra-light foam platform sole.",
           "composition": "Upper: quilted recycled nylon. Sole: injected foam with rubber pods.",
           "fit_care": "Roomy fit, size down if between sizes. Spot clean with mild soap.",
-          "sizes": ["S", "M", "L", "XL"],
+          "category": "footwear",
+          "sizes": ["40", "41", "42", "43", "44", "45"],
           "is_published": true
         }
       ]
@@ -303,6 +313,7 @@
           "description": "Hooded shell cape in a three-layer waterproof membrane, with taped seams, a storm hood and concealed arm openings.",
           "composition": "3-layer recycled polyamide with waterproof-breathable membrane. Fully seam-taped.",
           "fit_care": "One generous fit per size. Machine wash cold, re-proof with a DWR spray when water stops beading.",
+          "category": "outerwear",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         },
@@ -321,6 +332,7 @@
           "description": "Wide pleated trouser in a fluid technical crepe with a drawcord waist and a full, swinging leg.",
           "composition": "92% recycled polyester, 8% elastane crepe.",
           "fit_care": "Wide, full leg with an adjustable drawcord. Machine wash cold, hang dry, no ironing needed.",
+          "category": "bottoms",
           "sizes": ["S", "M", "L", "XL"],
           "is_published": true
         }

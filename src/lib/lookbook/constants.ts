@@ -80,7 +80,14 @@ export const PARALLAX_WORDMARK = { x: 46, y: 22 } as const;
 export const LENS = { holdMs: 200, moveTolerancePx: 6, size: 230, zoom: 2.4 } as const;
 
 export const ADD_LOOK_INTERVAL_MS = 220;
+/** Letter size "add the whole look" uses; shoe sizes are always the shopper's choice. */
 export const DEFAULT_SIZE = "M";
+/** Most size chips per row in a hotspot tag (desktop / phone). */
+export const CHIPS_PER_ROW = { desktop: 6, phone: 4 } as const;
+/** Most sizes per row in the quick view. */
+export const SIZES_PER_ROW = 4;
+/** Drop countdowns tick once a second. */
+export const TICK_MS = 1000;
 
 export const FLY = { duration: 950, width: 120, height: 150, lift: 120, zoomFactor: 0.8 } as const;
 export const COUNT_MS = 900;

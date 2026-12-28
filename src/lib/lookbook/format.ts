@@ -3,7 +3,7 @@
  * @description Pure copy helpers for the lookbook: names, counters, labels and look totals.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
@@ -70,6 +70,16 @@ export function lookTotalUsd(look: Pick<Look, "products">): number {
  */
 export function detailZoomLabel(zoom: number): string {
   return `DETAIL · ${Math.ceil(zoom) * 100}%`;
+}
+
+/**
+ * Splits size chips into even rows, so six shoe sizes become 3 + 3 rather than 4 + 2.
+ * @param count - Number of chips.
+ * @param perRow - Most chips that fit in a row.
+ * @returns Columns to lay them out in.
+ */
+export function chipColumns(count: number, perRow: number): number {
+  return Math.max(1, Math.ceil(count / Math.ceil(count / perRow)));
 }
 
 /**

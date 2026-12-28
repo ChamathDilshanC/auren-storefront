@@ -2,7 +2,7 @@
 
 /**
  * @file OrderConfirmation.tsx
- * @description The step after a confirmed demo order: a thank-you with the order details beside
+ * @description The step after a saved order: a thank-you with the order details beside
  * the Kokonut receipt printer, which prints the order's receipt (pull it down to tear it off).
  * @author ChamathDilshanC
  * @created 2026-12-28
@@ -76,8 +76,8 @@ export function OrderConfirmation({ order, storeName }: OrderConfirmationProps) 
           Your order is confirmed.
         </h1>
         <p className="mt-4 text-[14px] leading-[1.6] text-soft">
-          This is a demo store, so no payment was taken and nothing will ship. Your receipt is printing now:
-          pull it down to tear it off.
+          The store has your order. Payments run in test mode, so no money was taken. Your receipt is printing
+          now: pull it down to tear it off.
         </p>
 
         <dl className="mt-8 divide-y divide-line border-y border-line text-[13.5px]">
@@ -119,7 +119,7 @@ export function OrderConfirmation({ order, storeName }: OrderConfirmationProps) 
           ]}
           formatAmount={(amount) => formatMoney(amount, currency)}
           paymentNote={order.paymentLabel}
-          footer="Thank you · demo order, no payment taken"
+          footer="Thank you · test mode, no payment taken"
         />
       </div>
     </div>

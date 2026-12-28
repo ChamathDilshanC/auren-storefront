@@ -4,21 +4,15 @@
  * and safe parsing of the persisted bag.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
+import { type Line, MAX_LINE_QTY } from "@/lib/catalog/availability";
 import type { Product, StoreSettings } from "@/lib/catalog/types";
 
-/** Largest quantity a single bag line may hold. */
-export const MAX_LINE_QTY = 99;
-
 /** One product/size combination in the bag. */
-export interface BagLine {
-  productId: string;
-  size: string;
-  qty: number;
-}
+export type BagLine = Line;
 
 /** Monetary summary of the bag, in USD. */
 export interface BagTotals {
@@ -102,12 +96,16 @@ export function computeTotals(
 }
 
 /**
- * Parses a persisted bag, discarding anything malformed or referring to unknown products.
+ * Parses a persisted bag, discarding anything malformed, unknown products, and sizes a product
+ * no longer comes in (a boot saved in "M" before shoes had EU sizes).
  * @param raw - The stored JSON string (or null).
- * @param knownIds - Ids of products that still exist.
- * @returns Valid lines (quantities clamped to 1–99).
+ * @param products - Published products by id.
+ * @returns Valid lines (quantities clamped to 1 to {@link MAX_LINE_QTY}).
  */
-export function parseStoredBag(raw: string | null, knownIds: ReadonlySet<string>): BagLine[] {
+export function parseStoredBag(
+  raw: string | null,
+  products: ReadonlyMap<string, Pick<Product, "sizes">>,
+): BagLine[] {
   if (!raw) return [];
   let data: unknown;
   try {
@@ -121,18 +119,8 @@ export function parseStoredBag(raw: string | null, knownIds: ReadonlySet<string>
     if (typeof item !== "object" || item === null) continue;
     const { productId, size, qty } = item as Record<string, unknown>;
     if (typeof productId !== "string" || typeof size !== "string" || typeof qty !== "number") continue;
-    if (!knownIds.has(productId) || !Number.isFinite(qty) || qty < 1) continue;
+    if (!products.get(productId)?.sizes.includes(size) || !Number.isFinite(qty) || qty < 1) continue;
     lines.push({ productId, size, qty: Math.min(Math.floor(qty), MAX_LINE_QTY) });
   }
   return lines;
-}
-
-/**
- * Chooses the size the "+" (add whole look) button uses: M when offered, otherwise the first.
- * @param sizes - Sizes the product is offered in.
- * @param preferred - Preferred size label.
- * @returns The size to add.
- */
-export function pickDefaultSize(sizes: string[], preferred: string): string {
-  return sizes.includes(preferred) ? preferred : (sizes[0] ?? preferred);
 }

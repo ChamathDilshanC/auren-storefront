@@ -8,6 +8,7 @@
  * @module storefront/lookbook
  */
 
+import type { LineIssue, LineLimit, Sale } from "@/lib/catalog/availability";
 import type { Catalog, Look, Product } from "@/lib/catalog/types";
 
 import type { Motion } from "./dom";
@@ -33,8 +34,19 @@ export interface LookbookHost {
   /** Navigates to a look; resolves when the transition has finished (immediately if ignored). */
   go(index: number, dir?: number): Promise<void>;
   openQuickView(product: Product): void;
-  /** Adds a unit to the bag, flying a thumbnail from `source` when given. */
-  addToBag(product: Product, size: string, source: Element | null): void;
+  /** Whether the product can be bought right now, and when that changes by itself. */
+  saleOf(product: Product): Sale;
+  /** The most units of a size the bag may hold, given what else is in it. */
+  bagLimit(product: Product, size: string): LineLimit;
+  /** Bag lines that cannot be ordered as they are, by line key. */
+  bagIssues(): Map<string, LineIssue>;
+  /** Calls `listener` every second (for drop countdowns) until the returned function is called. */
+  onTick(listener: () => void): () => void;
+  /**
+   * Adds a unit to the bag, flying a thumbnail from `source` when given.
+   * Returns false, after saying why in a toast, when stock or a drop's limit does not allow it.
+   */
+  addToBag(product: Product, size: string, source: Element | null): boolean;
   /** Shows a short notification through the app-wide toaster. */
   toast(message: string, tone?: ToastTone): void;
   /** Closes any panel and goes to the checkout page. */

@@ -353,6 +353,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A drop's countdown or "Sold out"; empty for a product that is simply on sale. */
+.tag-status {
+  display: block;
+  margin-top: 2px;
+  color: var(--soft);
+  font-size: 10.5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-status:empty {
+  display: none;
+}
+
 .tag-caret {
   position: absolute;
   right: 12px;
@@ -370,24 +384,35 @@
   transform: translateX(3px);
 }
 
+/* The row track animates from 0fr to 1fr, so the chips may take one row or several. */
 .tag-sizes {
-  display: flex;
-  gap: 4px;
-  height: 0;
+  display: grid;
+  grid-template-rows: 0fr;
   margin-top: 0;
   overflow: hidden;
   transition:
-    height 0.45s var(--out),
+    grid-template-rows 0.45s var(--out),
     margin-top 0.45s var(--out);
 }
 
-.spot.is-open .tag-sizes {
-  height: 27px;
+.spot.is-open[data-sale="open"] .tag-sizes {
+  grid-template-rows: 1fr;
   margin-top: 10px;
 }
 
+/* Nothing to add: the tag explains why, and its sizes stay out of the tab order. */
+.spot:not([data-sale="open"]) .tag-sizes {
+  visibility: hidden;
+}
+
+.tag-chips {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 4px;
+  min-height: 0;
+}
+
 .chip {
-  flex: 1;
   height: 27px;
   font-size: 10.5px;
   border: 1px solid var(--line);
@@ -397,10 +422,18 @@
     color 0.2s;
 }
 
-.chip:hover,
+.chip:not(:disabled):hover,
 .chip:focus-visible {
   background: var(--ink);
   color: #fff;
+}
+
+/* Sold out: struck through, so the state does not rely on colour. */
+.chip:disabled,
+.size:disabled {
+  color: var(--mute);
+  text-decoration: line-through;
+  cursor: not-allowed;
 }
 
 /* ---------- Chrome: nav ---------- */
@@ -716,6 +749,34 @@
   line-height: 1.45;
 }
 
+/* A drop's name and countdown may run past the narrow info column before they wrap. */
+.info-sub .mask:last-child {
+  width: max-content;
+  max-width: min(340px, 88vw);
+}
+
+/* The drop line takes its height from the gap below it, so the title does not move between
+   looks with and without a drop. */
+.info-sub .mask:last-child:has(:not(:empty)) {
+  margin-bottom: -1.45em;
+}
+
+.info [data-el="line-drop"] {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.info [data-el="line-drop"]:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  vertical-align: 0.1em;
+}
+
 .info-total {
   display: flex;
   align-items: center;
@@ -1023,6 +1084,43 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The product's drop: name and countdown, then its note and rules. */
+.qv-drop {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--blue);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.qv-drop[data-sale="ended"],
+.qv-drop[data-sale="sold-out"] {
+  border-left-color: var(--mute);
+}
+
+.qv-drop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.qv-drop-status {
+  font-variant-numeric: tabular-nums;
+}
+
+.qv-drop-note {
+  margin: 4px 0 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .qv-desc {
   max-width: 44ch;
   margin: 14px 0 0;
@@ -1085,7 +1183,7 @@
 
 .size-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -1099,8 +1197,27 @@
     border-color 0.25s;
 }
 
-.size:hover {
+.size:not(:disabled):hover {
   border-color: var(--ink);
+}
+
+.qv-size-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 10px 0 0;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.qv-size-note:empty {
+  display: none;
+}
+
+.qv-low {
+  color: var(--error);
 }
 
 .size[aria-pressed="true"] {
@@ -1122,6 +1239,11 @@
   border-radius: 2px;
   background: var(--ink);
   color: #fff;
+}
+
+.qv-add:disabled {
+  background: var(--soft);
+  cursor: not-allowed;
 }
 
 .qv-add-fill {
@@ -1195,6 +1317,33 @@
   line-height: 1.55;
 }
 
+.qv-table {
+  width: 100%;
+  margin: 0 0 16px;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qv-table th,
+.qv-table td {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+}
+
+.qv-table th:first-child {
+  font-weight: 500;
+  text-align: left;
+}
+
+.qv-table thead th {
+  border-top: 0;
+  color: var(--soft);
+  font-size: 11px;
+}
+
 /* ---------- Bag drawer ---------- */
 
 .bag-row {
@@ -1229,6 +1378,12 @@
   font-size: 11.5px;
 }
 
+.bag-issue {
+  margin: 4px 0 0;
+  color: var(--error);
+  font-size: 11.5px;
+}
+
 .bag-qty {
   display: flex;
   align-items: center;
@@ -1244,8 +1399,13 @@
   line-height: 1;
 }
 
-.qty-btn:hover {
+.qty-btn:not(:disabled):hover {
   border-color: var(--ink);
+}
+
+.qty-btn:disabled {
+  color: var(--mute);
+  cursor: not-allowed;
 }
 
 .qty-n {
@@ -1445,11 +1605,17 @@
 }
 
 .result-price {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin-top: 2px;
   color: var(--blue);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.result-note {
+  color: var(--soft);
 }
 
 /* ---------- Index overlay ---------- */
@@ -1792,6 +1958,13 @@
   }
 }
 
+/* Tablets: an open tag at the feet reaches the drop line, and shows the same countdown. */
+@media (min-width: 641px) and (max-width: 1100px) {
+  .info-sub .mask:last-child {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .hint-hold {
     display: none;
@@ -1863,6 +2036,10 @@
   .tag-name,
   .tag-price {
     font-size: 11px;
+  }
+
+  .tag-chips {
+    grid-template-columns: repeat(var(--cols-phone), minmax(0, 1fr));
   }
 
   .tag-caret {

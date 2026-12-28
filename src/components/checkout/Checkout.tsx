@@ -2,13 +2,14 @@
 
 /**
  * @file Checkout.tsx
- * @description The checkout page (demo): delivery or store pickup, contact and address, payment
+ * @description The checkout page: delivery or store pickup, contact and address, payment
  * (test-mode card, cash on delivery, pay at pickup; buy-now-pay-later providers and wallets
  * shown with their logos as under development) and the order summary. On desktop everything
  * fits one screen in three columns with the pay button in the summary, roomy on tall screens
- * and `compact:` on short ones; phones get a fixed pay bar. Confirming runs a short simulated
- * payment, clears the bag and shows the confirmation with a printed receipt. Card details stay
- * in component state: never sent, stored or logged.
+ * and `compact:` on short ones; phones get a fixed pay bar. Confirming saves the order with the
+ * store, clears the bag and shows the confirmation with a printed receipt; a refusal (sold out,
+ * price changed, drop over) says what to do and reloads the catalog. Payment is in test mode.
+ * Card details stay in component state: never sent, stored or logged.
  * @author ChamathDilshanC
  * @created 2026-12-28
  * @lastModified 2026-12-28
@@ -16,8 +17,10 @@
  */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useRef, useState } from "react";
 
+import { findLineIssues, indexDrops } from "@/lib/catalog/availability";
 import type { Catalog } from "@/lib/catalog/types";
 import {
   type CardBrand,
@@ -32,11 +35,20 @@ import {
 import {
   buildOrderLines,
   computeOrderTotals,
-  createOrderNumber,
   type Fulfilment,
   indexProducts,
+  type OrderLine,
   type PlacedOrder,
 } from "@/lib/checkout/order";
+import {
+  buildOrderRequest,
+  describeFailure,
+  failureOf,
+  isStaleCatalog,
+  type OrderKey,
+  orderKeyFor,
+  type OrderReceipt,
+} from "@/lib/checkout/order-request";
 import {
   type PaymentId,
   paymentOptionsFor,
@@ -45,6 +57,7 @@ import {
   UPCOMING_METHODS,
   type UpcomingMethodId,
 } from "@/lib/checkout/payment-methods";
+import { sendOrder } from "@/lib/checkout/send-order";
 import {
   type AddressInput,
   type CheckoutErrors,
@@ -54,10 +67,11 @@ import {
   firstInvalidField,
   validateCheckout,
 } from "@/lib/checkout/validation";
-import { parseStoredBag } from "@/lib/lookbook/bag";
+import { parseStoredBag, setLineQty } from "@/lib/lookbook/bag";
 import { STORAGE_KEYS } from "@/lib/lookbook/constants";
 import { formatUsdIn, resolveCurrency } from "@/lib/lookbook/money";
 import { notify, notifyProgress, notifyUnderDevelopment } from "@/lib/notify";
+import { useNow } from "@/lib/use-now";
 import { useStoredValue, writeStoredValue } from "@/lib/use-stored-value";
 
 import { ChoiceCard, Section, SelectField, TextField } from "./checkout-fields";
@@ -66,8 +80,8 @@ import { OrderConfirmation } from "./OrderConfirmation";
 import { OrderSummary, Placeholder } from "./OrderSummary";
 import { PaymentLogo } from "./payment-logos";
 
-/** How long the simulated payment takes, so the progress toast can be read. */
-const PROCESSING_MS = 1400;
+/** How often drops are checked while the shopper fills in the form. */
+const DROP_CHECK_MS = 5000;
 
 const EMPTY_CARD: CardInput = { name: "", number: "", expiry: "", cvc: "" };
 const INITIAL_FORM: CheckoutForm = {
@@ -103,6 +117,8 @@ const PAYMENT_NOTE: Record<PaymentId, string> = {
   cod: "Nothing is paid online: pay the courier in cash.",
   pickup: "Nothing is paid online: pay when you collect.",
 };
+/** What happens to the rest of the form. */
+const PRIVACY_NOTE = "Your contact details are saved with the order so the store can handle it.";
 
 /** Props of {@link Checkout}. */
 export interface CheckoutProps {
@@ -121,19 +137,30 @@ export function Checkout({ catalog }: CheckoutProps) {
   const storedCurrency = useStoredValue(STORAGE_KEYS.currency);
   const ready = storedBag !== undefined;
 
-  const products = useMemo(() => indexProducts(catalog.looks), [catalog.looks]);
-  const lines = useMemo(
-    () => buildOrderLines(parseStoredBag(storedBag ?? null, new Set(products.keys())), products),
-    [storedBag, products],
-  );
+  const now = useNow(DROP_CHECK_MS);
+  const router = useRouter();
+
+  const entries = useMemo(() => indexProducts(catalog.looks), [catalog.looks]);
+  const products = useMemo(() => new Map([...entries].map(([id, entry]) => [id, entry.product])), [entries]);
+  const drops = useMemo(() => indexDrops(catalog.drops), [catalog.drops]);
+  const bag = useMemo(() => parseStoredBag(storedBag ?? null, products), [storedBag, products]);
+  const lines = useMemo(() => buildOrderLines(bag, entries), [bag, entries]);
+  const issues = useMemo(() => findLineIssues(bag, products, drops, now ?? 0), [bag, products, drops, now]);
   const currency = resolveCurrency(catalog.currencies, storedCurrency ?? null, catalog.settings.default_currency);
 
   const [form, setForm] = useState<CheckoutForm>(INITIAL_FORM);
   // Null until the first submit; afterwards errors follow every edit.
   const [errors, setErrors] = useState<CheckoutErrors | null>(null);
   const [placing, setPlacing] = useState(false);
-  const [placed, setPlaced] = useState<PlacedOrder | null>(null);
+  const [lastOrder, setLastOrder] = useState<PlacedOrder | null>(null);
+  /** Why the last attempt was not placed; cleared by the next one and by a fix in the summary. */
+  const [failure, setFailure] = useState<string | null>(null);
+  const orderKeyRef = useRef<OrderKey | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Next.js keeps this page mounted while the shopper browses on, so a confirmation steps aside
+  // as soon as there is something new in the bag.
+  const placed = lines.length === 0 ? lastOrder : null;
 
   const { settings } = catalog;
   const totals = computeOrderTotals(lines, settings, form.fulfilment);
@@ -186,10 +213,39 @@ export function Checkout({ catalog }: CheckoutProps) {
       return;
     }
 
+    if (issues.size > 0) {
+      setFailure("Some items cannot be ordered as they are. Update them in the order summary to continue.");
+      notify("Update your bag to continue", "error");
+      return;
+    }
+
+    setPlacing(true);
+    setFailure(null);
+    const request = buildOrderRequest(form, lines, totals.totalUsd, currency.code);
+    const orderKey = orderKeyFor(orderKeyRef.current, request, () => crypto.randomUUID());
+    orderKeyRef.current = orderKey;
+    let receipt: OrderReceipt;
+    try {
+      receipt = await notifyProgress(sendOrder({ ...request, idempotency_key: orderKey.key }), {
+        loading: "Placing your order…",
+        success: "Order confirmed",
+        error: (reason) => (failureOf(reason).reason === "unconfirmed" ? "Order not confirmed" : "Order not placed"),
+        successDetail: ({ number }) => `Order ${number}`,
+        errorDetail: "The note by the pay button says why.",
+      });
+    } catch (error) {
+      const failed = failureOf(error);
+      setFailure(describeFailure(failed, products));
+      setPlacing(false);
+      // Show the stock and prices the store refused the order over.
+      if (isStaleCatalog(failed.reason)) router.refresh();
+      return;
+    }
+
     const { address, contact } = form;
     const order: PlacedOrder = {
-      number: createOrderNumber(),
-      placedAt: new Date().toISOString(),
+      number: receipt.number,
+      placedAt: receipt.created_at,
       fulfilment: form.fulfilment,
       paymentLabel: paymentLabel(),
       currency,
@@ -206,21 +262,21 @@ export function Checkout({ catalog }: CheckoutProps) {
           : null,
     };
 
-    setPlacing(true);
-    const step = new Promise<void>((resolve) => window.setTimeout(resolve, PROCESSING_MS));
-    await notifyProgress(step, {
-      loading: form.payment === "card" ? "Processing test payment…" : "Placing your order…",
-      success: "Order confirmed",
-      error: "The order could not be placed",
-      successDetail: `Order ${order.number}`,
-    });
+    orderKeyRef.current = null;
     writeStoredValue(STORAGE_KEYS.bag, "[]");
     // Card details are dropped as soon as the order is confirmed.
     setForm((current) => ({ ...current, card: EMPTY_CARD }));
-    setPlaced(order);
+    setLastOrder(order);
     setPlacing(false);
     scrollRef.current?.scrollTo({ top: 0 });
+    // The lookbook the shopper returns to must show the stock that is left now.
+    router.refresh();
   }
+
+  const fixLine = (line: OrderLine, qty: number) => {
+    setFailure(null);
+    writeStoredValue(STORAGE_KEYS.bag, JSON.stringify(setLineQty(bag, line.product.id, line.size, qty)));
+  };
 
   const submitLabel =
     form.payment === "card" ? "Pay now" : form.payment === "cod" ? "Place order" : "Reserve for pickup";
@@ -243,7 +299,7 @@ export function Checkout({ catalog }: CheckoutProps) {
           </Link>
           <Title className="text-[11.5px] font-medium tracking-[0.22em] uppercase">Checkout</Title>
           <span
-            title="Demo store: no real payment is taken and nothing ships."
+            title="Payments run in test mode: no money is taken."
             className="inline-flex items-center gap-1.5 justify-self-end rounded-full border border-black/15 px-2.5 py-1 text-[11px] font-medium tracking-[0.04em]"
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-[#e0a100]" />
@@ -255,7 +311,7 @@ export function Checkout({ catalog }: CheckoutProps) {
       {/* From 1100 px the page fills the height left under the header and centres in it, so
           tall screens frame it with even space instead of leaving a gap below. */}
       <main
-        className={`${PAGE_COLUMN} pt-6 pb-28 min-[900px]:pt-10 min-[900px]:pb-12 min-[1100px]:flex min-[1100px]:flex-1 min-[1100px]:flex-col min-[1100px]:justify-center compact:pt-5 compact:pb-6`}
+        className={`${PAGE_COLUMN} pt-6 pb-28 min-[900px]:pt-10 min-[900px]:pb-12 min-[1100px]:flex min-[1100px]:flex-1 min-[1100px]:flex-col min-[1100px]:justify-center compact:py-4`}
       >
         {placed ? (
           <OrderConfirmation order={placed} storeName={settings.store_name} />
@@ -270,6 +326,8 @@ export function Checkout({ catalog }: CheckoutProps) {
             <OrderSummary
               className="min-[900px]:order-2"
               lines={lines}
+              issues={issues}
+              onFixLine={fixLine}
               totals={totals}
               fulfilment={form.fulfilment}
               currency={currency}
@@ -279,10 +337,13 @@ export function Checkout({ catalog }: CheckoutProps) {
               ready={ready}
               action={
                 <div className="flex flex-col gap-3">
+                  {failure && <OrderFailure message={failure} />}
                   <PayButton label={submitLabel} total={total} placing={placing} disabled={placing || !ready} />
                   <p className="flex items-start gap-2 text-[12px] leading-[1.5] text-soft compact:text-[11.5px]">
                     <LockIcon className="mt-px size-3.5 shrink-0" />
-                    {PAYMENT_NOTE[form.payment]}
+                    <span>
+                      {PAYMENT_NOTE[form.payment]} {PRIVACY_NOTE}
+                    </span>
                   </p>
                 </div>
               }
@@ -490,6 +551,8 @@ export function Checkout({ catalog }: CheckoutProps) {
                   )}
 
                   <UpcomingMethods />
+                  {/* Phones have no pay button in the summary to carry this note. */}
+                  <p className="text-[12px] leading-[1.5] text-soft min-[900px]:hidden">{PRIVACY_NOTE}</p>
                 </Section>
               </div>
             </form>
@@ -501,12 +564,27 @@ export function Checkout({ catalog }: CheckoutProps) {
         // Phones: the pay button stays in reach at the bottom of the screen.
         <div
           data-pay-bar
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-[var(--pad)] py-2 backdrop-blur-md min-[900px]:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2 border-t border-line bg-white/95 px-[var(--pad)] py-2 backdrop-blur-md min-[900px]:hidden"
         >
+          {failure && <OrderFailure message={failure} />}
           <PayButton label={submitLabel} total={total} placing={placing} disabled={placing || !ready} />
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Why the last attempt did not go through, beside the button that tries again. One copy shows
+ * at a time (summary or phone bar), and it is announced when it appears.
+ * @param props - The explanation.
+ * @returns The alert.
+ */
+function OrderFailure({ message }: { message: string }) {
+  return (
+    <p role="alert" className="rounded-[2px] bg-[#fdf0ef] px-3.5 py-2.5 text-[12.5px] leading-[1.45] text-error">
+      {message}
+    </p>
   );
 }
 

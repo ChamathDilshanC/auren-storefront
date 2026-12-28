@@ -1,7 +1,8 @@
 /**
  * @file bag-drawer.ts
- * @description The bag drawer: line rows with crop thumbnails and quantity controls, the
- * collapsing remove animation, the empty state and the subtotal / shipping / total footer with
+ * @description The bag drawer: line rows with crop thumbnails and quantity controls (stopping at
+ * what stock and drops allow, with a note on lines that no longer fit), the collapsing remove
+ * animation, the empty state and the subtotal / shipping / total footer with
  * the button that leads to the checkout page.
  * @author ChamathDilshanC
  * @created 2026-12-24
@@ -9,6 +10,7 @@
  * @module storefront/lookbook
  */
 
+import { lineKey } from "@/lib/catalog/availability";
 import type { Product } from "@/lib/catalog/types";
 
 import { computeTotals, countUnits } from "./bag";
@@ -90,7 +92,8 @@ export class BagDrawer implements Panel {
     const focusKey = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.key : undefined;
     this.render();
     if (focusKey) this.el.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
-    else if (!this.el.contains(document.activeElement)) this.closeButton.focus();
+    // The control may be gone, or disabled because its line reached the limit.
+    if (!this.el.contains(document.activeElement)) this.closeButton.focus();
   }
 
   private render(): void {
@@ -107,18 +110,22 @@ export class BagDrawer implements Panel {
       return;
     }
 
+    const issues = host.bagIssues();
     this.rows.replaceChildren(
       ...lines.flatMap((line) => {
         const product = this.products.get(line.productId);
         if (!product) return [];
         const { look } = host.lookOf(product);
-        const key = `${line.productId}:${line.size}`;
-        const control = (action: string, text: string, label: string) =>
+        const key = lineKey(line);
+        const issue = issues.get(key);
+        const isFull = line.qty >= host.bagLimit(product, line.size).max;
+        const control = (action: string, text: string, label: string, disabled = false) =>
           h("button", {
             className: action === "remove" ? "bag-remove" : "qty-btn",
             text,
             attrs: {
               type: "button",
+              disabled,
               "data-action": action,
               "data-id": line.productId,
               "data-size": line.size,
@@ -139,12 +146,13 @@ export class BagDrawer implements Panel {
                 children: [
                   h("p", { className: "bag-name", text: productName(product) }),
                   h("p", { className: "bag-meta", text: `${collabName(look)} · ${product.colour_name} · ${line.size}` }),
+                  issue && h("p", { className: "bag-issue", text: issue.message }),
                   h("div", {
                     className: "bag-qty",
                     children: [
                       control("dec", "−", `Decrease quantity of ${productName(product)}`),
                       h("span", { className: "qty-n", text: String(line.qty), attrs: { "aria-label": `Quantity ${line.qty}` } }),
-                      control("inc", "+", `Increase quantity of ${productName(product)}`),
+                      control("inc", "+", `Increase quantity of ${productName(product)}`, isFull),
                     ],
                   }),
                 ],

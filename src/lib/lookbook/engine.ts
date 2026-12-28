@@ -2,17 +2,30 @@
  * @file engine.ts
  * @description Orchestrates the lookbook: builds the look layers, runs the clip-path wipe slide
  * transition and every chrome swap, handles drag / wheel / keyboard navigation, parallax,
- * hold-to-zoom, fullscreen focus mode, currencies, the bag and the intro. Imperative by design
- * (ADR-0003): the choreography is timed to the millisecond and never re-renders React.
+ * hold-to-zoom, fullscreen focus mode, currencies, the bag, drop countdowns and the intro.
+ * Imperative by design (ADR-0003): the choreography is timed to the millisecond and never re-renders React.
  * @author ChamathDilshanC
  * @created 2026-12-24
  * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
+import {
+  bagLimit,
+  defaultSize,
+  type DropIndex,
+  findLineIssues,
+  indexDrops,
+  type LineIssue,
+  type LineLimit,
+  limitMessage,
+  type Sale,
+  saleLabel,
+  saleOf,
+} from "@/lib/catalog/availability";
 import type { Catalog, Currency, Look, Product } from "@/lib/catalog/types";
 
-import { countUnits, pickDefaultSize } from "./bag";
+import { countUnits } from "./bag";
 import { BagDrawer } from "./bag-drawer";
 import { BagStore, readStorage, writeStorage } from "./bag-store";
 import {
@@ -30,6 +43,7 @@ import {
   DRAG_WORDMARK_FACTOR,
   EASE,
   EXIT,
+  FLY,
   FIG_IN_BLUR_PX,
   FIG_IN_OFFSET_VW,
   FIG_IN_SCALE,
@@ -51,6 +65,7 @@ import {
   SLIDE_MS,
   STORAGE_KEYS,
   TAG_GEOMETRY,
+  TICK_MS,
   WHEEL_LOCK_MS,
   WHEEL_THRESHOLD,
   WORDMARK_FIT,
@@ -107,8 +122,8 @@ interface Gesture {
   holdTimer: number;
 }
 
-type InfoLine = "collab" | "season" | "positions" | "sizes" | "total";
-const INFO_LINES: InfoLine[] = ["collab", "season", "positions", "sizes", "total"];
+type InfoLine = "collab" | "season" | "positions" | "sizes" | "drop" | "total";
+const INFO_LINES: InfoLine[] = ["collab", "season", "positions", "sizes", "drop", "total"];
 const SHOWN = "inset(0 0 0 0)";
 /** Accessible name of the bag button. */
 const bagLabel = (count: number) => `Bag, ${count} ${count === 1 ? "item" : "items"}`;
@@ -132,6 +147,8 @@ export class LookbookEngine implements LookbookHost {
 
   private readonly products = new Map<string, Product>();
   private readonly productLook = new Map<string, number>();
+  private readonly drops: DropIndex;
+  private readonly tickers = new Set<() => void>();
   private readonly shownAmounts = new WeakMap<HTMLElement, number>();
   private currency: Currency;
   private readonly bag: BagStore;
@@ -184,7 +201,8 @@ export class LookbookEngine implements LookbookHost {
       readStorage(STORAGE_KEYS.currency),
       catalog.settings.default_currency,
     );
-    this.bag = new BagStore(new Set(this.products.keys()));
+    this.drops = indexDrops(catalog.drops);
+    this.bag = new BagStore(this.products);
 
     this.wordmark = new Wordmark(this.ui.wordmark, this.motion);
     this.panels = new Panels(root, this.ui.scrim, this.signal);
@@ -214,6 +232,11 @@ export class LookbookEngine implements LookbookHost {
       this.bagDrawer.refresh();
     });
     this.loopFrame = requestAnimationFrame(this.tick);
+    // Only drops count down; without one there is nothing to keep up to date.
+    if (this.drops.size > 0) {
+      this.onTick(() => !this.busy && this.fillInfoLine("drop"));
+      this.tickSecond();
+    }
     // Inter Tight changes the wordmark's metrics once it loads; refit when it does.
     void document.fonts?.ready.then(() => !this.destroyed && this.layout());
     void this.intro();
@@ -229,6 +252,7 @@ export class LookbookEngine implements LookbookHost {
     cancelAnimationFrame(this.countFrame);
     cancelAnimationFrame(this.layoutFrame);
     if (this.gesture) window.clearTimeout(this.gesture.holdTimer);
+    this.tickers.clear();
     this.unsubscribeBag();
     this.tags.dispose();
     this.cursor.dispose();
@@ -289,12 +313,43 @@ export class LookbookEngine implements LookbookHost {
     this.options.navigate(CHECKOUT_HREF);
   }
 
-  addToBag(product: Product, size: string, source: Element | null): void {
+  saleOf(product: Product): Sale {
+    return saleOf(product, this.drops, Date.now());
+  }
+
+  bagLimit(product: Product, size: string): LineLimit {
+    return bagLimit(this.bag.all, product, size, this.drops, Date.now());
+  }
+
+  bagIssues(): Map<string, LineIssue> {
+    return findLineIssues(this.bag.all, this.products, this.drops, Date.now());
+  }
+
+  onTick(listener: () => void): () => void {
+    this.tickers.add(listener);
+    return () => this.tickers.delete(listener);
+  }
+
+  /** Runs the tick listeners on every whole second, so all countdowns change together. */
+  private tickSecond = (): void => {
+    for (const listener of this.tickers) listener();
+    this.later(this.tickSecond, TICK_MS - (Date.now() % TICK_MS));
+  };
+
+  addToBag(product: Product, size: string, source: Element | null): boolean {
+    const units = this.bag.all.filter((line) => line.productId === product.id);
+    const inBag = units.find((line) => line.size === size)?.qty ?? 0;
+    const limit = this.bagLimit(product, size);
+    if (inBag >= limit.max) {
+      const reason = limitMessage(limit, size, countUnits(units) - inBag);
+      this.toast(units.length > 0 ? `${reason}, already in your bag` : reason);
+      return false;
+    }
     const message = `Added — ${productName(product)}, ${size}`;
     if (!source?.isConnected || this.motion.reduced) {
       this.bag.add(product.id, size);
       this.toast(message, "success");
-      return;
+      return true;
     }
     // The count rolls when the thumbnail lands, so hold this unit back from the label until then.
     this.pendingFlights += 1;
@@ -313,6 +368,7 @@ export class LookbookEngine implements LookbookHost {
       this.updateBagCount(true);
       this.toast(message, "success");
     });
+    return true;
   }
 
   /**
@@ -512,7 +568,20 @@ export class LookbookEngine implements LookbookHost {
     if (line === "season") node.textContent = `Season: ${look.season}`;
     if (line === "positions") node.textContent = positionsLabel(look.products.length);
     if (line === "sizes") node.textContent = `Size: ${look.size_range}`;
+    if (line === "drop") node.textContent = this.dropLine(look);
     if (line === "total") node.replaceChildren("Total: ", this.price(lookTotalUsd(look)));
+  }
+
+  /** The look's running or next drop, for example "Winter Drop 01 · Ends in 04:12:33". */
+  private dropLine(look: Look): string {
+    const now = Date.now();
+    for (const product of look.products) {
+      const sale = saleOf(product, this.drops, now);
+      if (sale.drop && (sale.state === "open" || sale.state === "upcoming")) {
+        return `${sale.drop.name} · ${saleLabel(sale, now) ?? "Live now"}`;
+      }
+    }
+    return "";
   }
 
   private swapInfo(direction: number): void {
@@ -641,14 +710,37 @@ export class LookbookEngine implements LookbookHost {
     this.layout();
   }
 
+  /**
+   * Adds every piece of the look that can be bought. Clothing goes in as the default letter
+   * size; a shoe size is never guessed, so the quick view opens for it afterwards.
+   */
   private addLook(): void {
-    const view = this.views[this.index];
-    view.spots.forEach((spot, i) =>
-      this.later(
-        () => this.addToBag(spot.product, pickDefaultSize(spot.product.sizes, DEFAULT_SIZE), spot.tag),
-        i * ADD_LOOK_INTERVAL_MS,
-      ),
-    );
+    const { index } = this;
+    const needsSize: Product[] = [];
+    const missing: string[] = [];
+    let added = 0;
+    for (const { product, tag } of this.views[index].spots) {
+      if (this.saleOf(product).state !== "open") {
+        missing.push(product.title);
+        continue;
+      }
+      const size = defaultSize(product, DEFAULT_SIZE);
+      if (!size) {
+        needsSize.push(product);
+        continue;
+      }
+      this.later(() => this.addToBag(product, size, tag), added * ADD_LOOK_INTERVAL_MS);
+      added += 1;
+    }
+    if (missing.length > 0) this.toast(`Not on sale now: ${missing.join(", ")}`);
+    if (needsSize.length === 0) return;
+    // Wait for the last thumbnail to land: the drawer would cover the bag it flies to.
+    const landed = added === 0 ? 0 : this.motion.ms((added - 1) * ADD_LOOK_INTERVAL_MS + FLY.duration);
+    this.later(() => {
+      if (this.index !== index || this.busy || this.panels.current) return;
+      this.toast(`Choose your size: ${needsSize.map((product) => product.title).join(", ")}`);
+      this.openQuickView(needsSize[0]);
+    }, landed);
   }
 
   private bindEvents(): void {

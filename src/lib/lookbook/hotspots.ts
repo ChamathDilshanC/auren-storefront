@@ -1,16 +1,19 @@
 /**
  * @file hotspots.ts
- * @description Shoppable hotspots: builds the dot, leg and frosted tag of each garment,
- * runs the staggered in/out sequences and keeps one tag open at a time.
+ * @description Shoppable hotspots: builds the dot, leg and frosted tag of each garment (with its
+ * drop countdown or sold-out state), runs the staggered in/out sequences and keeps one tag open
+ * at a time.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
+import { saleLabel, saleNote, unitsLeft } from "@/lib/catalog/availability";
 import type { Product, TagSide } from "@/lib/catalog/types";
 
 import {
+  CHIPS_PER_ROW,
   EASE,
   EXIT,
   HOTSPOT_DOT,
@@ -25,7 +28,7 @@ import {
   TAG_CLOSE_DELAY_MS,
 } from "./constants";
 import { cancelAnimations, h } from "./dom";
-import { productName } from "./format";
+import { chipColumns, productName } from "./format";
 import type { LookbookHost } from "./host";
 
 /** One rendered hotspot. */
@@ -56,7 +59,8 @@ const sideOf = (spot: Spot): TagSide => (spot.el.dataset.side === "right" ? "rig
 
 /**
  * Builds a hotspot for a product. Clicking a size chip adds that size; clicking anywhere else on
- * the tag opens the quick view (on touch, the first tap opens the size row instead).
+ * the tag opens the quick view (on touch, the first tap opens the size row instead). Sold-out
+ * sizes are disabled, and a product that cannot be bought shows why instead of its sizes.
  * @param host - Engine capabilities.
  * @param product - The garment.
  * @param controller - Shared open/close state for the tags.
@@ -66,28 +70,32 @@ export function buildSpot(host: LookbookHost, product: Product, controller: TagC
   const name = h("span", { className: "tag-name", children: [h("span", { text: productName(product) })] });
   const priceSpan = host.price(product.price_usd);
   const price = h("span", { className: "tag-price", children: [priceSpan] });
+  const status = h("span", { className: "tag-status" });
   const main = h("button", {
     className: "tag-main",
     attrs: { type: "button", "data-cursor": "Quick view", "aria-label": `${productName(product)}, quick view` },
-    children: [name, price],
+    children: [name, price, status],
   });
-  const chips = product.sizes.map((size) =>
-    h("button", {
+  const chips = product.sizes.map((size) => {
+    const soldOut = unitsLeft(product, size) === 0;
+    return h("button", {
       className: "chip",
       text: size,
       attrs: {
         type: "button",
+        disabled: soldOut,
         "data-size": size,
-        "data-cursor": `Add ${size}`,
-        "aria-label": `Add ${productName(product)} in size ${size} to bag`,
+        "data-cursor": soldOut ? "Sold out" : `Add ${size}`,
+        "aria-label": soldOut
+          ? `${productName(product)} in size ${size} is sold out`
+          : `Add ${productName(product)} in size ${size} to bag`,
       },
-    }),
-  );
-  const sizes = h("div", {
-    className: "tag-sizes",
-    attrs: { role: "group", "aria-label": "Sizes" },
-    children: chips,
+    });
   });
+  const row = h("div", { className: "tag-chips", children: chips });
+  row.style.setProperty("--cols", String(chipColumns(chips.length, CHIPS_PER_ROW.desktop)));
+  row.style.setProperty("--cols-phone", String(chipColumns(chips.length, CHIPS_PER_ROW.phone)));
+  const sizes = h("div", { className: "tag-sizes", attrs: { role: "group", "aria-label": "Sizes" }, children: [row] });
   const tag = h("div", { className: "tag", children: [main, h("span", { className: "tag-caret" }), sizes] });
   const dot = h("span", { className: "spot-dot", attrs: { "aria-hidden": "true" } });
   const leg = h("span", { className: "spot-leg", attrs: { "aria-hidden": "true" } });
@@ -101,6 +109,18 @@ export function buildSpot(host: LookbookHost, product: Product, controller: TagC
 
   const spot: Spot = { product, el, dot, leg, tag, name, price };
   let lastPointer = "mouse";
+
+  const showSale = () => {
+    const sale = host.saleOf(product);
+    status.textContent = saleLabel(sale, Date.now()) ?? "";
+    if (el.dataset.sale === sale.state) return;
+    el.dataset.sale = sale.state;
+    // The name follows the state, not the countdown, so it does not change every second.
+    const note = saleNote(sale);
+    main.setAttribute("aria-label", `${productName(product)}${note ? `, ${note.toLowerCase()}` : ""}, quick view`);
+  };
+  showSale();
+  if (product.drop_id) host.onTick(showSale);
 
   el.addEventListener("pointerenter", (event) => event.pointerType === "mouse" && controller.open(spot), {
     signal: host.signal,

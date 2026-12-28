@@ -42,26 +42,36 @@ export function notifyUnderDevelopment(feature: string): string | number {
 }
 
 /** Titles of a toast that follows an async step. */
-export interface ProgressCopy {
+export interface ProgressCopy<T> {
   loading: string;
   success: string;
-  error: string;
-  /** Optional second line once the step succeeds. */
-  successDetail?: string;
+  error: (reason: unknown) => string;
+  /** Second line once the step succeeds. */
+  successDetail: (result: T) => string;
+  /**
+   * Second line when it fails. Required: goey-toast never closes a promise toast that has a
+   * second line for one outcome but not for the other.
+   */
+  errorDetail: string;
 }
 
+/** The progress toast shown last; a new attempt replaces it. */
+let lastProgress: string | undefined;
+
 /**
- * Shows a toast that morphs from loading to success or error as a promise settles.
+ * Shows a toast that morphs from loading to success or error as a promise settles. It replaces
+ * the previous progress toast, so an old failure never sits beside a new success.
  * @param promise - The step to follow.
  * @param copy - Titles for each phase.
  * @returns The same promise, so callers can await it.
  */
-export function notifyProgress<T>(promise: Promise<T>, copy: ProgressCopy): Promise<T> {
-  gooeyToast.promise(promise, {
+export function notifyProgress<T>(promise: Promise<T>, copy: ProgressCopy<T>): Promise<T> {
+  if (lastProgress !== undefined) gooeyToast.dismiss(lastProgress);
+  lastProgress = gooeyToast.promise(promise, {
     loading: copy.loading,
     success: copy.success,
     error: copy.error,
-    description: copy.successDetail ? { success: copy.successDetail } : undefined,
+    description: { success: copy.successDetail, error: copy.errorDetail },
   });
   return promise;
 }

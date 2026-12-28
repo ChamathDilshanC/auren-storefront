@@ -2,7 +2,7 @@
  * @file order.ts
  * @description Pure order maths for the checkout: bag lines resolved against the catalog (prices
  * always come from the catalog, never from storage), delivery or pickup totals with the
- * free-delivery rule, the saving shown to the shopper, and demo order numbers.
+ * free-delivery rule, and the saving shown to the shopper.
  * @author ChamathDilshanC
  * @created 2026-12-28
  * @lastModified 2026-12-28
@@ -98,10 +98,11 @@ export function computeOrderTotals(
   };
 }
 
-/** A confirmed demo order, frozen at confirmation so the receipt survives clearing the bag. */
+/** A placed order, frozen at confirmation so the receipt survives clearing the bag. */
 export interface PlacedOrder {
+  /** Order number from the store, for example `AUR-7KQ2-9F3D`. */
   number: string;
-  /** ISO timestamp. */
+  /** When the store saved it (ISO timestamp). */
   placedAt: string;
   fulfilment: Fulfilment;
   /** How it was (or will be) paid, for example "Test Visa •••• 4242". */
@@ -113,18 +114,4 @@ export interface PlacedOrder {
   email: string;
   /** One-line delivery address, or null for pickup. */
   deliverTo: string | null;
-}
-
-/** Characters for order numbers: no 0/O or 1/I, so they read aloud cleanly. */
-const ORDER_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-/**
- * Creates a demo order number such as `AUR-7KQ2-9F3D`.
- * @param random - Source of randomness in [0, 1) (injectable for tests).
- * @returns The order number.
- */
-export function createOrderNumber(random: () => number = Math.random): string {
-  const pick = () => ORDER_ALPHABET[Math.floor(random() * ORDER_ALPHABET.length) % ORDER_ALPHABET.length];
-  const block = () => Array.from({ length: 4 }, pick).join("");
-  return `AUR-${block()}-${block()}`;
 }
