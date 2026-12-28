@@ -62,26 +62,6 @@ export const CashIcon = ({ className }: { className?: string }) => (
   </Icon>
 );
 
-/** Calendar with three payment dates: buy now, pay later in instalments. */
-export const InstalmentsIcon = ({ className }: { className?: string }) => (
-  <Icon className={className}>
-    <rect x="4" y="5.5" width="16" height="14" rx="1.5" />
-    <path d="M4 9.5h16M8.5 3.5v4M15.5 3.5v4" />
-    <circle cx="8.5" cy="14.5" r="0.9" />
-    <circle cx="12" cy="14.5" r="0.9" />
-    <circle cx="15.5" cy="14.5" r="0.9" />
-  </Icon>
-);
-
-/** Wallet with a card tucked in: a digital wallet. */
-export const WalletIcon = ({ className }: { className?: string }) => (
-  <Icon className={className}>
-    <rect x="3.5" y="7" width="17" height="12.5" rx="1.5" />
-    <path d="M6.5 7 15.5 4.2a1 1 0 0 1 1.3.95V7M20.5 11h-3.6a2.1 2.1 0 0 0 0 4.2h3.6" />
-    <circle cx="17" cy="13.1" r="0.5" />
-  </Icon>
-);
-
 /** Closed padlock. */
 export const LockIcon = ({ className }: { className?: string }) => (
   <Icon className={className}>

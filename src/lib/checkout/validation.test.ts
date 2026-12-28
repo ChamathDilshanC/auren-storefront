@@ -80,4 +80,11 @@ describe("validateCheckout", () => {
       "contact-email",
     );
   });
+
+  it("checks the card number before the name on the card, as the form shows them", () => {
+    expect(firstInvalidField(validateCheckout({ ...FORM, card: { ...CARD, name: "", number: "" } }, NOW))).toBe(
+      "card-number",
+    );
+    expect(firstInvalidField(validateCheckout({ ...FORM, card: { ...CARD, name: "" } }, NOW))).toBe("card-name");
+  });
 });

@@ -34,7 +34,8 @@ nothing anywhere (there is no order backend).
 | `src/components/lookbook/lookbook.css` | The pixel-specified choreography (parent ADR-0003) |
 | `src/lib/lookbook/engine.ts` | `LookbookEngine`: slides, input, panels, persistence |
 | `src/lib/lookbook/*.ts` | View controllers and **pure** modules (layout, money, bag, search, placement, crop, format) |
-| `src/components/checkout/` | Client checkout: form, order summary, confirmation, field building blocks, icons |
+| `src/components/checkout/` | Client checkout: form, order summary, confirmation, field building blocks, icons, payment logos |
+| `src/assets/payment-logos/` | Provider logos (trademarks of their owners; sources in the README). Replace with official brand kits on integration |
 | `src/lib/checkout/` | **Pure** checkout rules: test cards, order totals, validation, payment methods |
 | `src/components/ui/` | Vendored third-party components (Kokonut UI receipt printer, MIT). Keep the licence notice, list local changes in the file header, add no author header |
 | `src/components/app-toaster.tsx`, `src/lib/notify.ts` | The goey-toast host and the only way to show a toast |

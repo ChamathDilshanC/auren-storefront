@@ -25,7 +25,8 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Currencies with counting price transitions; bag and currency persisted in `localStorage` | Implemented · Verified (browser, Vitest) |
 | Store default currency (LKR in the seed) and live daily exchange rates supplied by the API | Implemented · Verified (browser, Vitest) |
 | Checkout: delivery or pickup, contact and address validation, order summary, currency switch | Implemented · Verified (browser, Vitest) |
-| Payments: test-mode card (test numbers only), cash on delivery, pay at pickup; Koko, Mintpay, Payzy and wallets listed as under development | Implemented · Verified (browser, Vitest) |
+| One-screen checkout on desktop (details · payment · summary with the pay button); fixed pay bar on phones | Implemented · Verified (browser at 1920, 1366, 1280, 1100, 1000 and 390 px) |
+| Payments: test-mode card (test numbers only), cash on delivery, pay at pickup; Koko, Mintpay, Payzy, Apple Pay, Google Pay and PayPal shown with their logos as under development | Implemented · Verified (browser, Vitest) |
 | Order confirmation with a printed, tear-off receipt (vendored Kokonut UI receipt printer) | Implemented · Verified (browser) |
 | Hold-to-zoom lens (200 ms, 2.4×), fullscreen (`F`), custom cursor, `?rec` mode, intro loader | Implemented · Verified (browser) |
 | Responsive rules at 1100 / 900 / 640 px (checkout form rows use container queries) | Implemented · Verified (browser, see below) |
@@ -123,19 +124,32 @@ storage.
    pickup (free; the summary shows the saving).
 2. **Contact and address.** Validated on submit and then live. The first invalid field
    takes focus and an error toast appears.
-3. **Payment.** Credit or debit card in **test mode**, cash on delivery (delivery only) or pay
-   at pickup (pickup only). Koko, Mintpay and Payzy (buy now, pay later) and Apple Pay,
-   Google Pay and PayPal are listed as **under development**: they are `aria-disabled`
-   buttons that only show a toast. Each tile shows a generic line icon for its kind
-   (a payment calendar for buy now, pay later; a wallet for wallets), not the provider's
-   logo; official logos come with each provider's brand assets when it is integrated. The
-   coupon field is also a placeholder.
-4. **Confirm.** A 1.4 s simulated step shows a progress toast, then the bag is cleared, the
+3. **Payment.** Card in **test mode** (Visa, Mastercard and Amex logos; the detected
+   network's logo shows in the number field), cash on delivery (delivery only) or pay at
+   pickup (pickup only). Koko, Mintpay and Payzy (buy now, pay later) and Apple Pay, Google
+   Pay and PayPal are shown with their logos under **"More ways to pay · Under
+   development"**: they are `aria-disabled` buttons that only show a toast. The coupon field
+   is also a placeholder.
+4. **Confirm.** The pay button sits in the order summary (a fixed bar on phones) and submits
+   the form through its `form` attribute. A 1.4 s simulated step shows a progress toast, then the bag is cleared, the
    card fields are emptied and the confirmation shows the order number and a receipt that
    prints, can be pulled down to tear off, and can be printed again.
 
 Nothing is sent anywhere: this is a demo with no order backend. The order number is made in
 the browser.
+
+### Payment logos
+
+`src/components/checkout/payment-logos.tsx` draws every logo. All are trademarks of their
+owners and are used only to identify payment options; swap in each provider's merchant brand
+kit when it is integrated.
+
+| Logo | Source |
+|---|---|
+| Visa, American Express, Apple Pay, Google Pay | Simple Icons 16.42.0 (CC0) vector paths, in each brand's colour |
+| Mastercard | Its two-circle symbol, drawn in the brand colours |
+| PayPal | PayPal's own wordmark SVG (`paypalobjects.com/paypal-ui/logos`) |
+| Koko, Mintpay, Payzy | The logos on paykoko.com, mintpay.lk and payzy.lk (downloaded 2026-12-28), trimmed and scaled to 64 px tall PNGs in `src/assets/payment-logos/`, served without image optimisation |
 
 ### Test cards
 
@@ -158,15 +172,19 @@ when the order is confirmed.
 
 - The document still never scrolls. The checkout scrolls inside its own fixed container,
   with a sticky header.
-- The header and page share one centred column up to 1440 px wide, so wide screens keep
-  space on both sides. The side padding is `--pad`, or 48 px from 1280 px.
-- At 900 px and wider the order summary is a sticky sidebar (360 px; 400 px from 1100 px;
-  440 px from 1280 px). Below 900 px it collapses into a "Show order summary" bar above
-  the form.
-- Two-up rows inside the form (delivery cards, field pairs, the payment tiles) follow the
-  form's own width through container queries, so they stack beside the sidebar at
-  900–1099 px. The payment tiles place their icon beside the name once the form is 600 px
-  wide, and above it in narrower forms.
+- The header (56 px: back link, "Checkout", test-mode pill) and page share one centred
+  column up to 1440 px wide. The side padding is `--pad`, or 48 px from 1280 px.
+- **From 1100 px everything fits one screen:** delivery and contact, payment, and the order
+  summary with the pay button sit in three columns (summary 360 px, 380 px from 1280 px).
+  Measured with two items in the bag: no scrolling at 1920 × 937, 1366 × 657 and
+  1280 × 720. Inline errors after a failed submit can add a little scroll.
+- The summary's item list scrolls inside itself past two items, so the total and pay
+  button stay in view.
+- 900–1099 px: the form (one column) scrolls beside a sticky summary that holds the pay
+  button. Below 900 px the summary collapses into a "Show order summary" bar above the
+  form and the pay button moves to a fixed bar at the bottom.
+- Each form column is a size container: delivery and payment options sit two-up once the
+  column is 340 px wide, field pairs once it is 280 px.
 - Inputs use 16 px text below 640 px so iOS does not zoom into them.
 
 ## Architecture
@@ -213,9 +231,10 @@ flowchart LR
 ```text
 src/
 ├── app/                  layout (Inter Tight, metadata, toaster), page, checkout/, tokens
+├── assets/payment-logos/ Koko, Mintpay and Payzy logos (PNG, 64 px tall)
 ├── components/
 │   ├── lookbook/         Lookbook.tsx (client shell) + lookbook.css (choreography)
-│   ├── checkout/         Checkout, OrderSummary, OrderConfirmation, fields, icons, thumbs
+│   ├── checkout/         Checkout, OrderSummary, OrderConfirmation, fields, icons, logos, thumbs
 │   ├── ui/               vendored Kokonut UI receipt printer (MIT; changes listed in its header)
 │   └── app-toaster.tsx   the goey-toast host
 └── lib/

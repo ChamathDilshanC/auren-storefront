@@ -32,9 +32,12 @@ export const UPCOMING_KIND_LABEL: Record<UpcomingKind, string> = {
   wallet: "Wallet",
 };
 
+/** Providers listed as under development; each has a logo in the checkout. */
+export type UpcomingMethodId = "koko" | "mintpay" | "payzy" | "apple-pay" | "google-pay" | "paypal";
+
 /** A method shown for completeness but not built yet. */
 export interface UpcomingMethod {
-  id: string;
+  id: UpcomingMethodId;
   label: string;
   kind: UpcomingKind;
 }
@@ -43,28 +46,25 @@ export interface UpcomingMethod {
 export const PAYMENT_OPTIONS: readonly PaymentOption[] = [
   {
     id: "card",
-    label: "Credit or debit card",
-    description: "Visa, Mastercard or American Express. Test cards only.",
+    label: "Card",
+    description: "Test cards only",
     fulfilment: ["delivery", "pickup"],
   },
   {
     id: "cod",
     label: "Cash on delivery",
-    description: "Pay the courier in cash when your order arrives.",
+    description: "Pay the courier in cash",
     fulfilment: ["delivery"],
   },
   {
     id: "pickup",
     label: "Pay at pickup",
-    description: "Pay in cash or by card when you collect your order.",
+    description: "Cash or card at the store",
     fulfilment: ["pickup"],
   },
 ];
 
-/**
- * Providers listed as under development. Each shows a generic icon for its kind, not the
- * provider's logo: official logos come with each provider's brand assets when it is integrated.
- */
+/** Providers listed as under development, shown with their logos, in display order. */
 export const UPCOMING_METHODS: readonly UpcomingMethod[] = [
   { id: "koko", label: "Koko", kind: "bnpl" },
   { id: "mintpay", label: "Mintpay", kind: "bnpl" },

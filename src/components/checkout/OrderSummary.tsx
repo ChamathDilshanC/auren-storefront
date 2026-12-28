@@ -3,16 +3,16 @@
 /**
  * @file OrderSummary.tsx
  * @description The checkout's order summary: line items with crop thumbnails, a currency picker,
- * the coupon field (under development), subtotal / delivery / total, the delivery saving and the
- * exchange-rate note. Sticky beside the form on wide screens; a collapsible panel above it on
- * phones and tablets.
+ * the coupon field (under development), subtotal / delivery / total, the delivery saving, the
+ * exchange-rate note and, from 900 px, the pay action. Sticky beside the form from 900 px; a
+ * collapsible panel above it on phones, where the pay action moves to a fixed bar.
  * @author ChamathDilshanC
  * @created 2026-12-28
  * @lastModified 2026-12-28
  * @module storefront/components/checkout
  */
 
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import type { Currency, ExchangeRates } from "@/lib/catalog/types";
 import type { Fulfilment, OrderLine, OrderTotals } from "@/lib/checkout/order";
@@ -37,6 +37,8 @@ export interface OrderSummaryProps {
   exchangeRates: ExchangeRates;
   /** False until the bag has been read from storage (server render). */
   ready: boolean;
+  /** The pay button and its note, shown at the bottom from 900 px (phones use a fixed bar). */
+  action?: ReactNode;
   className?: string;
 }
 
@@ -68,6 +70,7 @@ export function OrderSummary({
   onCurrencyChange,
   exchangeRates,
   ready,
+  action,
   className,
 }: OrderSummaryProps) {
   const [open, setOpen] = useState(false);
@@ -79,7 +82,7 @@ export function OrderSummary({
   return (
     <aside
       aria-label="Order summary"
-      className={cn("rounded-[3px] bg-paper min-[900px]:sticky min-[900px]:top-24", className)}
+      className={cn("rounded-[3px] bg-paper min-[900px]:sticky min-[900px]:top-20", className)}
     >
       {/* Phones and tablets: the summary folds away above the form. */}
       <button
@@ -98,9 +101,9 @@ export function OrderSummary({
         </span>
       </button>
 
-      <div id={panelId} className={cn("px-5 pb-6 min-[900px]:block min-[900px]:p-7", open ? "block" : "hidden")}>
+      <div id={panelId} className={cn("px-5 pb-6 min-[900px]:block min-[900px]:p-5", open ? "block" : "hidden")}>
         <div className="flex items-center justify-between gap-4 border-t border-line pt-5 min-[900px]:border-t-0 min-[900px]:pt-0">
-          <h2 className="text-[17px] font-medium tracking-[-0.01em]">
+          <h2 className="text-[15px] font-medium tracking-[-0.01em]">
             Order summary
             {ready && totals.units > 0 && (
               <span className="ml-2 text-[12.5px] font-normal text-soft tabular-nums">
@@ -125,32 +128,33 @@ export function OrderSummary({
           </label>
         </div>
 
-        <ul className="mt-5 flex flex-col divide-y divide-line">
+        {/* A long bag scrolls inside the list on wide screens, so the total and pay button stay in view. */}
+        <ul className="mt-3 flex flex-col divide-y divide-line min-[900px]:max-h-[140px] min-[900px]:overflow-y-auto min-[900px]:overscroll-contain">
           {ready
             ? lines.map((line) => (
-                <li key={`${line.product.id}:${line.size}`} className="flex gap-4 py-4 first:pt-0">
+                <li key={`${line.product.id}:${line.size}`} className="flex gap-3 py-2.5 first:pt-0">
                   <CropThumb
                     src={line.look.image_url}
                     x={line.product.hotspot_x}
                     y={line.product.hotspot_y}
                     zoom={line.product.crop_zoom * FLY.zoomFactor}
-                    className="h-[84px] w-[66px] shrink-0"
+                    className="h-[52px] w-[42px] shrink-0"
                   />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="truncate text-[13.5px] font-medium">{productName(line.product)}</p>
-                    <p className="truncate text-[12px] text-soft">
+                  <div className="flex min-w-0 flex-1 flex-col gap-px leading-[1.35]">
+                    <p className="truncate text-[13px] font-medium">{productName(line.product)}</p>
+                    <p className="truncate text-[11.5px] text-soft">
                       {collabName(line.look)} · {line.product.colour_name}
                     </p>
-                    <p className="text-[12px] text-soft tabular-nums">
+                    <p className="text-[11.5px] text-soft tabular-nums">
                       Size {line.size} · Qty {line.qty}
                     </p>
                   </div>
-                  <p className="shrink-0 text-[13.5px] text-blue tabular-nums">{money(line.lineUsd)}</p>
+                  <p className="shrink-0 text-[13px] text-blue tabular-nums">{money(line.lineUsd)}</p>
                 </li>
               ))
             : [0, 1].map((key) => (
-                <li key={key} className="flex gap-4 py-4 first:pt-0" aria-hidden="true">
-                  <Placeholder className="h-[84px] w-[66px]" />
+                <li key={key} className="flex gap-3 py-2.5 first:pt-0" aria-hidden="true">
+                  <Placeholder className="h-[52px] w-[42px]" />
                   <div className="flex flex-1 flex-col gap-2 pt-1">
                     <Placeholder className="w-2/3" />
                     <Placeholder className="w-1/2" />
@@ -160,7 +164,7 @@ export function OrderSummary({
         </ul>
 
         <form
-          className="mt-2 flex gap-2 border-t border-line pt-5"
+          className="mt-1 flex gap-2 border-t border-line pt-3"
           onSubmit={(event) => {
             event.preventDefault();
             notify("Coupons are under development", "info", "Codes cannot be applied yet.");
@@ -175,18 +179,18 @@ export function OrderSummary({
               placeholder="Coupon code"
               autoComplete="off"
               maxLength={24}
-              className="h-11 w-full rounded-[2px] border border-black/15 bg-white pr-3 pl-9 text-[16px] tracking-[0.04em] outline-none placeholder:tracking-normal placeholder:text-[#9a9a9a] hover:border-black/30 focus:border-ink focus:ring-1 focus:ring-ink min-[640px]:text-[13px]"
+              className="h-10 w-full rounded-[2px] border border-black/15 bg-white pr-3 pl-9 text-[16px] tracking-[0.04em] outline-none placeholder:tracking-normal placeholder:text-[#9a9a9a] hover:border-black/30 focus:border-ink focus:ring-1 focus:ring-ink min-[640px]:text-[13px]"
             />
           </label>
           <button
             type="submit"
-            className="h-11 rounded-[2px] border border-ink px-5 text-[13px] font-medium transition-colors duration-200 hover:bg-ink hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="h-10 rounded-[2px] border border-ink px-5 text-[13px] font-medium transition-colors duration-200 hover:bg-ink hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             Apply
           </button>
         </form>
 
-        <dl className="mt-6 flex flex-col gap-2.5 text-[13px]">
+        <dl className="mt-3 flex flex-col gap-1.5 text-[13px]">
           <div className="flex justify-between gap-4">
             <dt className="text-soft">Subtotal</dt>
             <dd className="tabular-nums">{ready ? money(totals.subtotalUsd) : <Placeholder className="w-16" />}</dd>
@@ -197,36 +201,38 @@ export function OrderSummary({
               {!ready ? <Placeholder className="w-12" /> : totals.deliveryUsd === 0 ? "Free" : money(totals.deliveryUsd)}
             </dd>
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-line pt-4">
-            <dt className="text-[15px] font-medium">Total</dt>
-            <dd className="text-[20px] font-semibold tracking-[-0.02em] text-blue tabular-nums">
+          <div className="mt-1.5 flex items-baseline justify-between gap-4 border-t border-line pt-2.5">
+            <dt className="text-[14px] font-medium">Total</dt>
+            <dd className="text-[19px] font-semibold tracking-[-0.02em] text-blue tabular-nums">
               {ready ? money(totals.totalUsd) : <Placeholder className="w-24" />}
             </dd>
           </div>
         </dl>
 
         {ready && totals.savingsUsd > 0 && (
-          <p className="mt-5 flex items-center justify-between gap-4 rounded-[3px] bg-ok-bg px-4 py-3 text-[13px] font-medium text-ok">
+          <p className="mt-3 flex items-center justify-between gap-4 rounded-[3px] bg-ok-bg px-3 py-2 text-[12px] font-medium text-ok">
             <span>{fulfilment === "pickup" ? "Pickup saves you the delivery fee" : "Free delivery unlocked"}</span>
             <span className="tabular-nums">−{money(totals.savingsUsd)}</span>
           </p>
         )}
         {ready && totals.toFreeDeliveryUsd > 0 && (
-          <p className="mt-5 rounded-[3px] border border-dashed border-black/15 px-4 py-3 text-[12.5px] text-soft">
+          <p className="mt-3 rounded-[3px] border border-dashed border-black/15 px-3 py-2 text-[12px] text-soft">
             Add <span className="font-medium text-ink tabular-nums">{money(totals.toFreeDeliveryUsd)}</span> more for
             free delivery.
           </p>
         )}
 
         {currency.code !== "USD" && (
-          <p className="mt-5 text-[11.5px] leading-[1.5] text-soft">
-            Prices are set in USD and shown in {currency.code} at{" "}
+          <p className="mt-2.5 text-[11px] leading-[1.5] text-soft">
+            Converted from USD at{" "}
             {exchangeRates.source === "live" && exchangeRates.as_of
-              ? `the daily rate of ${readableDate(exchangeRates.as_of)}`
+              ? `the ${readableDate(exchangeRates.as_of)} rate`
               : "the store's rate"}
             .
           </p>
         )}
+
+        {action && <div className="mt-3.5 max-[899px]:hidden">{action}</div>}
       </div>
     </aside>
   );
