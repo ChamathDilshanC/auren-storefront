@@ -23,6 +23,7 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Hold-to-zoom lens (200 ms, 2.4×), fullscreen (`F`), custom cursor, `?rec` mode, intro loader | Implemented · Verified (browser) |
 | Responsive rules at 1100 / 900 / 640 px | Implemented · Verified (browser, see below) |
 | Reduced motion (all animations collapse to instant changes) | Implemented · Verified (Vitest, CSS review) |
+| Security headers on every route; CSP and anti-framing in production builds | Implemented · Verified (Vitest, `pnpm start` + browser) |
 
 ## Stack
 
@@ -55,6 +56,32 @@ intro loader.
 | `API_URL` | No | Base URL of the AUREN API, read on the server only. If it is unset, or the API fails or times out after 5 s, the bundled seed renders and the server logs one line. |
 
 The storefront holds no Supabase keys or other secrets (parent ADR-0002).
+
+## Security headers
+
+`next.config.ts` sends the headers built in `src/lib/security-headers.ts` with every route:
+
+| Header | Value | When |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | Always |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Always |
+| `Permissions-Policy` | camera, microphone, geolocation and topics off | Always |
+| `Cross-Origin-Opener-Policy` | `same-origin` | Always |
+| `X-Frame-Options` | `DENY` | Production builds |
+| `Content-Security-Policy` | see below | Production builds |
+
+The policy is `default-src 'self'`, with `connect-src 'self'` (the catalog is fetched on the
+server), `img-src 'self' data: blob: https:` (look images may sit on any HTTPS host),
+`font-src 'self'` (Inter Tight is self-hosted by `next/font`), `object-src 'none'`,
+`base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'none'`. Scripts and styles
+allow `'unsafe-inline'` because Partial Prerendering serves a static shell whose inline
+bootstrap cannot carry a per-request nonce (Next.js CSP guide, "Without Nonces"); `eval` is
+never allowed. Development (`pnpm dev`) skips the CSP and `X-Frame-Options` so hot reload
+and iframe previews keep working. Strict-Transport-Security comes from the host (Vercel).
+
+Adding a third-party script, font, or browser-side request means adding its origin to the
+policy and to the unit test. Vercel's preview toolbar is blocked by this policy on preview
+deployments; production deployments do not inject it.
 
 ## Scripts and quality gates
 
@@ -104,7 +131,8 @@ src/
 ├── components/lookbook/  Lookbook.tsx (client shell) + lookbook.css (choreography)
 └── lib/
     ├── catalog/          types, normalise, server loader, bundled seed
-    └── lookbook/         engine + controllers + pure modules (*.test.ts beside them)
+    ├── lookbook/         engine + controllers + pure modules (*.test.ts beside them)
+    └── security-headers.ts  response headers and CSP for next.config.ts
 ```
 
 ## Interaction reference
@@ -135,6 +163,10 @@ browser window could not be narrowed. The checks covered layout and responsive r
 navigation, tags, quick view, bag, currencies, search, index, lens, fullscreen enter and
 exit, toasts, and a clean console. The page never scrolls.
 
+On 2026-12-28 a production build (`pnpm build && pnpm start`) was checked in Chrome with
+the security headers on: the shell hydrated, look images loaded, slide changes and quick
+view worked, and no `securitypolicyviolation` event fired.
+
 Reduced motion was verified by unit test only. No assistive-technology run has been done
 yet (**Open Question**).
 
@@ -146,6 +178,7 @@ yet (**Open Question**).
 | Dev overlay: "URL data during prerendering" | A `cacheLife` `stale` below 5 min keeps data out of the App Shell. Keep `stale` at 300 or more. |
 | Hydration warning about attributes on `<html>` | A browser extension injected them. `<html>` sets `suppressHydrationWarning` for that reason only. |
 | Port 3000 in use | Stop the other process, or run `pnpm exec next dev --port <n>`. |
+| A new script, font or browser-side request (or a plain-`http:` image) is blocked in production | The CSP does not allow it. Add the origin in `src/lib/security-headers.ts` and its test, or serve the image over HTTPS. |
 
 ## Contributing
 
