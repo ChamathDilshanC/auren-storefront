@@ -3,7 +3,7 @@
  * @description Currency conversion and formatting for USD-denominated catalog prices.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
@@ -27,15 +27,21 @@ export function convertUsd(usd: number, currency: Pick<Currency, "rate">): numbe
   return usd * currency.rate;
 }
 
+/** A symbol that ends in a letter ("Rs", "kr") needs a space before the digits. */
+const LETTER_END = /\p{L}$/u;
+
 /**
  * Formats an amount with the currency symbol, en-US grouping and the currency's decimals.
+ * Symbols ending in a letter are followed by a non-breaking space so they never touch the
+ * digits or wrap away from them.
  * @param amount - Amount already expressed in the target currency.
  * @param currency - Symbol and number of decimals to use.
- * @returns For example `$1,240.00` or `¥187,240`.
+ * @returns For example `$1,240.00`, `¥187,240` or `Rs 412,880.00`.
  */
 export function formatMoney(amount: number, currency: Pick<Currency, "symbol" | "decimals">): string {
   const digits = currency.decimals;
-  return `${currency.symbol}${amount.toLocaleString("en-US", {
+  const separator = LETTER_END.test(currency.symbol) ? "\u00a0" : "";
+  return `${currency.symbol}${separator}${amount.toLocaleString("en-US", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })}`;
@@ -62,14 +68,20 @@ export function easeOutQuart(t: number): number {
 }
 
 /**
- * Picks the active currency for a stored preference, falling back to the first currency (USD).
+ * Picks the currency to show: the shopper's stored preference when it is still active, else
+ * the store's default currency, else USD, else the first currency.
  * @param currencies - Active currencies in display order.
  * @param preferred - Stored currency code, if any.
- * @returns The matching currency, or the first one, or the base currency.
+ * @param fallbackCode - The store's default currency (`settings.default_currency`).
+ * @returns The matching currency, or the base currency when the list is empty.
  */
-export function resolveCurrency(currencies: Currency[], preferred: string | null): Currency {
-  const match = currencies.find((currency) => currency.code === preferred);
-  return match ?? currencies.find((c) => c.code === BASE_CURRENCY.code) ?? currencies[0] ?? {
+export function resolveCurrency(
+  currencies: Currency[],
+  preferred: string | null,
+  fallbackCode: string = BASE_CURRENCY.code,
+): Currency {
+  const byCode = (code: string | null) => currencies.find((currency) => currency.code === code);
+  return byCode(preferred) ?? byCode(fallbackCode) ?? byCode(BASE_CURRENCY.code) ?? currencies[0] ?? {
     ...BASE_CURRENCY,
     sort_order: 0,
     is_active: true,

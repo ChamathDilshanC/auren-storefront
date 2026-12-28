@@ -4,7 +4,7 @@
  * one-to-one with the database columns). Single source of truth for catalog shapes.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/catalog
  */
 
@@ -17,6 +17,16 @@ export interface StoreSettings {
   free_shipping_threshold_usd: number;
   shipping_fee_usd: number;
   shipping_note: string;
+  /** Currency shown to a shopper who has not picked one; always an active currency code. */
+  default_currency: string;
+  /** Whether the API replaces stored rates with live daily rates. */
+  live_exchange_rates: boolean;
+}
+
+/** Where the catalog's currency rates came from (`as_of` is the live feed's date). */
+export interface ExchangeRates {
+  source: "live" | "stored";
+  as_of: string | null;
 }
 
 /** A display currency; `rate` converts USD into it. */
@@ -75,4 +85,5 @@ export interface Catalog {
   settings: StoreSettings;
   currencies: Currency[];
   looks: Look[];
+  exchange_rates: ExchangeRates;
 }

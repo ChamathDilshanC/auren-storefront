@@ -1,14 +1,15 @@
 /**
  * @file feedback.ts
  * @description Add-to-bag feedback: the thumbnail that flies along an arc into the "Bag"
- * label, the toast pill, and masked label rolls used across the chrome.
+ * label, and masked label rolls used across the chrome. Toast messages go through the
+ * app-wide toaster (`src/components/app-toaster.tsx`).
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
-import { EXIT, FLY, FLY_EASE, OUT, TOAST_MS } from "./constants";
+import { EXIT, FLY, FLY_EASE, OUT } from "./constants";
 import { createCrop } from "./crop";
 import { finished, h, type Motion } from "./dom";
 
@@ -51,37 +52,6 @@ export async function flyToBag(motion: Motion, container: HTMLElement, request: 
   );
   await finished(animation);
   flyer.remove();
-}
-
-/** The black pill toast. */
-export class Toast {
-  private timer = 0;
-
-  /**
-   * @param el - Toast element (`role="status"`).
-   * @param text - Element receiving the message.
-   */
-  constructor(
-    private readonly el: HTMLElement,
-    private readonly text: HTMLElement,
-  ) {}
-
-  /**
-   * Shows a message for 2.2 s, replacing any message already showing.
-   * @param message - Text to show.
-   */
-  show(message: string): void {
-    window.clearTimeout(this.timer);
-    this.text.textContent = message;
-    this.el.classList.add("is-on");
-    this.timer = window.setTimeout(() => this.el.classList.remove("is-on"), TOAST_MS);
-  }
-
-  /** Clears the hide timer (teardown). */
-  dispose(): void {
-    window.clearTimeout(this.timer);
-    this.el.classList.remove("is-on");
-  }
 }
 
 /** Timing of a masked roll. */

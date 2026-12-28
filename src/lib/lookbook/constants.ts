@@ -4,7 +4,7 @@
  * place so modules never carry unexplained magic numbers.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
@@ -83,7 +83,6 @@ export const ADD_LOOK_INTERVAL_MS = 220;
 export const DEFAULT_SIZE = "M";
 
 export const FLY = { duration: 950, width: 120, height: 150, lift: 120, zoomFactor: 0.8 } as const;
-export const TOAST_MS = 2200;
 export const COUNT_MS = 900;
 export const BAG_ROLL = { outMs: 280, inMs: 520 } as const;
 
