@@ -17,6 +17,7 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Capability | Status |
 |---|---|
 | Server-rendered shell from the API catalog (`GET /v1/catalog`), seed fallback | Implemented · Verified (build, browser) |
+| Admin edits show on the next page load: the API calls `POST /api/revalidate` after every catalog change, with a 15 s background refresh as the fallback | Implemented · Verified (Vitest, production build + local API end to end) |
 | Slide choreography: 1150 ms clip-path wipe with seam, counter reels, wordmark, info lines | Implemented · Verified (browser) |
 | Navigation by arrows, keys (← →), drag, wheel, hint dots, index and search | Implemented · Verified (browser) |
 | Figures placed by each look's subject box, on the stage and in the index cards (every model the same size, feet on one line, tightly cropped images keep their heads) | Implemented · Verified (browser, Vitest) |
@@ -69,8 +70,10 @@ intro loader.
 | Variable | Required | Purpose |
 |---|---|---|
 | `API_URL` | No | Base URL of the AUREN API, read on the server only. If it is unset, or the API fails or times out after 5 s, the bundled seed renders and the server logs one line. |
+| `REVALIDATE_SECRET` | No | Shared secret for `POST /api/revalidate`, at least 32 characters (`openssl rand -hex 32`). Set the same value as the API's `STOREFRONT_REVALIDATE_SECRET`. Unset or shorter → the endpoint answers 404 and edits appear within the 15 s fallback instead. |
 
-The storefront holds no Supabase keys or other secrets (parent ADR-0002).
+The storefront holds no Supabase keys (parent ADR-0002). Its only secret is
+`REVALIDATE_SECRET`, which can do nothing but refresh the cached catalog.
 
 ## Security headers
 
@@ -221,9 +224,9 @@ flowchart LR
   CO -. "notify()" .-> T
 ```
 
-- **Data.** `getCatalog()` is a `'use cache'` function with
-  `cacheLife({ stale: 300, revalidate: 30, expire: 3600 })`. The server regenerates it in
-  the background every 30 s, so admin edits appear within about half a minute.
+- **Data.** `getCatalog()` is a `'use cache'` function tagged `catalog`, with
+  `cacheLife({ stale: 300, revalidate: 15, expire: 300 })`. See
+  [Catalog refresh](#catalog-refresh).
   `normalizeCatalog()` validates the response and keeps only published looks and products
   and active currencies. Malformed data never reaches the UI.
 - **Shell.** React renders the static chrome once and marks every element the engine needs
@@ -248,11 +251,44 @@ flowchart LR
   stored choice wins. The API applies live daily rates to the catalog when it can and says
   so in `exchange_rates` (`live` with a date, or `stored`).
 
+### Catalog refresh
+
+```mermaid
+sequenceDiagram
+  participant A as Admin
+  participant API as AUREN API
+  participant S as Storefront
+  participant V as Visitor
+  A->>API: save (POST / PUT / PATCH / DELETE)
+  API->>S: POST /api/revalidate (Bearer secret, 3 s timeout)
+  S->>S: revalidateTag("catalog", { expire: 0 })
+  API-->>A: 2xx (even if the refresh failed)
+  V->>S: next page load
+  S->>API: GET /v1/catalog (fresh, no CDN copy)
+  S-->>V: page with the change
+```
+
+- **On demand.** After every successful catalog change the API calls
+  `POST /api/revalidate` (`src/app/api/revalidate/route.ts`). The handler compares the
+  bearer token with `REVALIDATE_SECRET` in constant time (`src/lib/catalog/revalidate.ts`)
+  and expires the `catalog` tag at once (`expire: 0`). The next visitor waits for fresh
+  data instead of receiving the old page, and later visitors get the cached copy.
+- **Fallback.** If the call is lost, `revalidate: 15` refreshes the catalog in the
+  background and `expire: 300` caps how old a page can ever be. `stale: 300` keeps the
+  catalog in the App Shell (a lower value turns the page dynamic).
+- **No second cache.** The API serves the catalog with
+  `Cache-Control: public, max-age=0, must-revalidate`, so no CDN keeps an older copy
+  between the API and the storefront.
+- **Responses.** 200 `{"revalidated": true}` · 401 for a missing or wrong token · 404
+  when the secret is unset or shorter than 32 characters · 405 for other methods. All
+  responses are `no-store`.
+
 ### Layout
 
 ```text
 src/
-├── app/                  layout (Inter Tight, metadata, toaster), page, checkout/, tokens
+├── app/                  layout (Inter Tight, metadata, toaster), page, checkout/, tokens,
+│                         api/revalidate (catalog refresh route handler)
 ├── assets/payment-logos/ Koko, Mintpay and Payzy logos (PNG, 64 px tall)
 ├── components/
 │   ├── lookbook/         Lookbook.tsx (client shell) + lookbook.css (choreography)
@@ -260,7 +296,7 @@ src/
 │   ├── ui/               vendored Kokonut UI receipt printer (MIT; changes listed in its header)
 │   └── app-toaster.tsx   the goey-toast host
 └── lib/
-    ├── catalog/          types, normalise, server loader, bundled seed
+    ├── catalog/          types, normalise, server loader, refresh auth, bundled seed
     ├── checkout/         pure checkout rules: cards, order totals, validation, payment methods
     ├── lookbook/         engine + controllers + pure modules (*.test.ts beside them)
     ├── notify.ts         toast helpers (notify, under development, progress)
@@ -329,6 +365,12 @@ their models at the same size, the new one with its head inside the card. In ful
 1.14× focus zoom puts the top 0.6 % of the viewport (6 px at 937) out of view for every
 look. That is the specified zoom (origin 50 % 90 %) and is unchanged.
 
+On 2026-12-28 the catalog refresh was checked end to end with a production build
+(`pnpm build && pnpm start`) against the local API: a season changed in the admin showed
+on the very next storefront request (`x-nextjs-cache: MISS`, then `HIT`), and changing it
+back did the same. The endpoint answered 401 without a token or with a wrong one, and 405
+to `GET`.
+
 Reduced motion was verified by unit test only. No assistive-technology run has been done
 yet (**Open Question**).
 
@@ -337,6 +379,7 @@ yet (**Open Question**).
 | Symptom | Cause and fix |
 |---|---|
 | Seed data shows instead of admin edits | `API_URL` is unset, or the API is down. Check the server log for `[catalog] falling back…`. |
+| Admin edits take up to 15 s to show | The on-demand refresh is off or failing. Set the same secret in `REVALIDATE_SECRET` here and `STOREFRONT_REVALIDATE_SECRET` in the API, and point `STOREFRONT_REVALIDATE_URL` at `https://<storefront>/api/revalidate`. The API logs `storefront revalidation failed` or `rejected` when the call does not succeed. |
 | Dev overlay: "URL data during prerendering" | A `cacheLife` `stale` below 5 min keeps data out of the App Shell. Keep `stale` at 300 or more. |
 | Hydration warning about attributes on `<html>` | A browser extension injected them. `<html>` sets `suppressHydrationWarning` for that reason only. |
 | Port 3000 in use | Stop the other process, or run `pnpm exec next dev --port <n>`. |

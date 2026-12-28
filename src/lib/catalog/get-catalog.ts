@@ -1,19 +1,21 @@
 /**
  * @file get-catalog.ts
  * @description Server-side catalog loader: reads `GET /v1/catalog` from the AUREN API with a
- * bounded timeout and a short cache life, falling back to the bundled seed catalog so the
- * storefront always renders.
+ * bounded timeout, caches it under the `catalog` tag (expired on demand by `/api/revalidate`
+ * after every admin change) with a short time-based fallback, and falls back to the bundled
+ * seed catalog so the storefront always renders.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/catalog
  */
 
 import "server-only";
 
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 
 import { normalizeCatalog } from "./normalize";
+import { CATALOG_TAG } from "./revalidate";
 import seed from "./seed-catalog.json";
 import type { Catalog } from "./types";
 
@@ -32,14 +34,21 @@ export function getSeedCatalog(): Catalog {
 }
 
 /**
- * Loads the published catalog. The server regenerates it in the background every 30 s, so admin
- * edits appear within about half a minute without hammering the API. `stale` (the client-side
- * window) stays at 5 minutes: anything shorter keeps the catalog out of the route's App Shell.
+ * Loads the published catalog. The AUREN API expires the `catalog` tag after every admin change
+ * (`/api/revalidate`), so the next page load shows it. The time-based rules are the fallback for
+ * when that call is not configured or fails:
+ * - `revalidate: 15`: a copy older than 15 s is refreshed in the background on the next visit.
+ * - `expire: 300`: after 5 minutes without visits the next one waits for a fresh catalog rather
+ *   than being served an old one. 5 minutes is the shortest value that keeps the page
+ *   prerendered.
+ * - `stale: 300`: the client-side window; anything shorter keeps the catalog out of the route's
+ *   App Shell.
  * @returns The live catalog, or the seed when `API_URL` is unset or the API is unavailable.
  */
 export async function getCatalog(): Promise<Catalog> {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 30, expire: 3600 });
+  cacheLife({ stale: 300, revalidate: 15, expire: 300 });
+  cacheTag(CATALOG_TAG);
 
   const apiUrl = process.env.API_URL;
   if (!apiUrl) return getSeedCatalog();
