@@ -86,8 +86,13 @@ export const FLY = { duration: 950, width: 120, height: 150, lift: 120, zoomFact
 export const COUNT_MS = 900;
 export const BAG_ROLL = { outMs: 280, inMs: 520 } as const;
 
-export const FULLSCREEN_SCALE = 1.14;
-export const FULLSCREEN_ORIGIN_Y = 0.9;
+/**
+ * Fullscreen zoom of the stage and the height (fraction of the viewport) it scales around.
+ * Together they stand the model with about 5.5 % of headroom and 6.5 % below the feet. The
+ * engine hands both to the stylesheet as `--fs-scale` and `--fs-origin-y`.
+ */
+export const FULLSCREEN_SCALE = 1.1;
+export const FULLSCREEN_ORIGIN_Y = 0.605;
 
 export const INTRO = {
   letterStagger: 45,

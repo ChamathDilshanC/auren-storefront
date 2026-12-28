@@ -361,15 +361,17 @@ On 2026-12-28 a look with a tightly cropped 1060 × 1484 cut-out (model from the
 to the bottom edge, subject box detected in the admin) was checked against the local stack.
 On the stage at 1920 × 937 its feet sat on the floor line (848 px, 90.5 %) with the head at
 98 px, and at 390 × 844 the feet sat at 658 px (78 %). In the index all six cards showed
-their models at the same size, the new one with its head inside the card. In fullscreen the
-1.14× focus zoom puts the top 0.6 % of the viewport (6 px at 937) out of view for every
-look. That is the specified zoom (origin 50 % 90 %) and is unchanged.
+their models at the same size, the new one with its head inside the card.
 
 On 2026-12-28 the catalog refresh was checked end to end with a production build
 (`pnpm build && pnpm start`) against the local API: a season changed in the admin showed
 on the very next storefront request (`x-nextjs-cache: MISS`, then `HIT`), and changing it
 back did the same. The endpoint answered 401 without a token or with a wrong one, and 405
 to `GET`.
+
+On 2026-12-28 fullscreen was checked at 2304 × 1113: the head sat 5.5 % (61 px) below the
+top edge and the feet at 93.6 %, and leaving fullscreen restored the normal stage. Fullscreen
+scales the stage 1.1× around 60.5 % of the height (`FULLSCREEN_*` in `constants.ts`).
 
 Reduced motion was verified by unit test only. No assistive-technology run has been done
 yet (**Open Question**).
