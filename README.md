@@ -162,9 +162,9 @@ sequenceDiagram
 ```
 
 - **What is sent:** the delivery method, the payment method, name, email, phone, the address
-  (delivery only), the currency, and product id, size, quantity and unit price per line. Card
-  data is never part of it (`buildOrderRequest`, unit-tested). The API prices the order from
-  the catalog itself; the sent price only detects that the shopper saw an old one.
+  (delivery only), the currency, the total the shopper saw, and product id, size and quantity
+  per line. Card data is never part of it (`buildOrderRequest`, unit-tested). The API prices
+  the order from the catalog itself; the sent total only detects that a price has changed.
 - **Retries are safe.** `orderKeyFor` keeps the same idempotency key while the same order is
   retried, so a lost answer cannot place it twice. When the outcome is unknown the checkout
   says so ("We could not confirm your order") instead of claiming a failure.
