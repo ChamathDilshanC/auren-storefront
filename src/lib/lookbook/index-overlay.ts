@@ -4,7 +4,7 @@
  * the active look outlined, and a click that jumps to the chosen look.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
@@ -12,6 +12,7 @@ import { OUT } from "./constants";
 import { h, q } from "./dom";
 import { collabName, pad2, seasonsLabel } from "./format";
 import type { LookbookHost } from "./host";
+import { computeCardFigure } from "./layout";
 import type { Panel, Panels } from "./panels";
 
 const CARD_REVEAL = { delay: 300, stagger: 70, duration: 1200 } as const;
@@ -42,8 +43,12 @@ export class IndexOverlay implements Panel {
       const img = h("img", {
         attrs: { src: look.image_url, alt: "", decoding: "async", draggable: "false" },
       });
-      // Centre the subject horizontally inside the card; the image is anchored at the bottom.
-      img.style.setProperty("--cx", String((look.box_x0 + look.box_x1) / 2));
+      // Size and place the image from its subject box, so every model stands at the same size
+      // and a tightly cropped image keeps its head inside the card.
+      const figure = computeCardFigure({ x0: look.box_x0, y0: look.box_y0, x1: look.box_x1, y1: look.box_y1 });
+      img.style.setProperty("--cx", String(figure.centreX));
+      img.style.setProperty("--fig-h", String(figure.height));
+      img.style.setProperty("--fig-top", String(figure.top));
       const card = h("button", {
         className: "idx-card",
         attrs: { type: "button", "data-cursor": "View", "aria-label": `Look ${pad2(index + 1)}, ${collabName(look)}` },
