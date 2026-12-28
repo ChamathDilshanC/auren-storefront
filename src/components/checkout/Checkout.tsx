@@ -38,7 +38,9 @@ import {
   type PaymentId,
   paymentOptionsFor,
   reconcilePayment,
+  UPCOMING_KIND_LABEL,
   UPCOMING_METHODS,
+  type UpcomingKind,
 } from "@/lib/checkout/payment-methods";
 import {
   type AddressInput,
@@ -56,7 +58,16 @@ import { notify, notifyProgress, notifyUnderDevelopment } from "@/lib/notify";
 import { useStoredValue, writeStoredValue } from "@/lib/use-stored-value";
 
 import { ChoiceCard, Section, SelectField, TextField } from "./checkout-fields";
-import { ArrowLeftIcon, CardIcon, CashIcon, LockIcon, StoreIcon, TruckIcon } from "./checkout-icons";
+import {
+  ArrowLeftIcon,
+  CardIcon,
+  CashIcon,
+  InstalmentsIcon,
+  LockIcon,
+  StoreIcon,
+  TruckIcon,
+  WalletIcon,
+} from "./checkout-icons";
 import { OrderConfirmation } from "./OrderConfirmation";
 import { OrderSummary, Placeholder } from "./OrderSummary";
 
@@ -75,6 +86,12 @@ const NO_ERRORS: CheckoutErrors = { contact: {}, address: {}, card: {} };
 
 const BRAND_LABEL = { visa: "Visa", mastercard: "Mastercard", amex: "Amex", unknown: "" } as const;
 const PAYMENT_ICON: Record<PaymentId, typeof CardIcon> = { card: CardIcon, cod: CashIcon, pickup: StoreIcon };
+const UPCOMING_ICON: Record<UpcomingKind, typeof CardIcon> = { bnpl: InstalmentsIcon, wallet: WalletIcon };
+/**
+ * The header and page share one centred column: up to 1440 px wide, so wide screens keep
+ * space on both sides, with the page's side padding below that.
+ */
+const PAGE_COLUMN = "mx-auto w-full max-w-[1440px] px-[var(--pad)] min-[1280px]:px-12";
 /** The reassurance line under the submit button, per payment method. */
 const PAYMENT_NOTE: Record<PaymentId, string> = {
   card: "Card details stay in this browser tab. They are never sent, saved or logged.",
@@ -206,7 +223,7 @@ export function Checkout({ catalog }: CheckoutProps) {
   return (
     <div ref={scrollRef} className="fixed inset-0 overflow-y-auto overscroll-contain bg-white text-ink">
       <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-4 px-[var(--pad)]">
+        <div className={`${PAGE_COLUMN} flex h-16 items-center justify-between gap-4`}>
           <Link
             href="/"
             className="text-[13.5px] font-semibold tracking-[0.02em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
@@ -223,7 +240,7 @@ export function Checkout({ catalog }: CheckoutProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1180px] px-[var(--pad)] pt-8 pb-28 min-[900px]:pt-12">
+      <main className={`${PAGE_COLUMN} pt-8 pb-28 min-[900px]:pt-12`}>
         {placed ? (
           <OrderConfirmation order={placed} storeName={settings.store_name} />
         ) : (
@@ -245,7 +262,7 @@ export function Checkout({ catalog }: CheckoutProps) {
             {ready && lines.length === 0 ? (
               <EmptyBag />
             ) : (
-              <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_360px] min-[900px]:gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_400px] min-[1100px]:gap-20">
+              <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_360px] min-[900px]:gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_400px] min-[1100px]:gap-20 min-[1280px]:grid-cols-[minmax(0,1fr)_440px] min-[1280px]:gap-24">
                 <OrderSummary
                   className="min-[900px]:order-2"
                   lines={lines}
@@ -441,24 +458,35 @@ export function Checkout({ catalog }: CheckoutProps) {
                     <div className="mt-7">
                       <p className="text-[11px] tracking-[0.16em] text-soft uppercase">More ways to pay</p>
                       <ul className="mt-3 grid grid-cols-2 gap-2.5 @min-[480px]:grid-cols-3">
-                        {UPCOMING_METHODS.map((method) => (
-                          <li key={method.id}>
-                            <button
-                              type="button"
-                              aria-disabled="true"
-                              onClick={() => notifyUnderDevelopment(method.label)}
-                              className="flex h-full w-full flex-col items-start gap-1 rounded-[3px] border border-dashed border-black/20 bg-white px-3.5 py-3 text-left transition-colors duration-200 hover:border-black/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                            >
-                              <span className="text-[14px] font-semibold tracking-[-0.01em] text-ink/70">
-                                {method.label}
-                              </span>
-                              <span className="text-[11.5px] text-soft">{method.kind}</span>
-                              <span className="mt-1.5 rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-medium tracking-[0.05em] whitespace-nowrap text-soft uppercase @min-[480px]:px-2 @min-[480px]:tracking-[0.08em]">
-                                Under development
-                              </span>
-                            </button>
-                          </li>
-                        ))}
+                        {UPCOMING_METHODS.map((method) => {
+                          const Icon = UPCOMING_ICON[method.kind];
+                          return (
+                            <li key={method.id}>
+                              <button
+                                type="button"
+                                aria-disabled="true"
+                                onClick={() => notifyUnderDevelopment(method.label)}
+                                className="group flex h-full w-full flex-col items-start gap-3 rounded-[3px] border border-dashed border-black/20 bg-white px-3.5 py-3.5 text-left transition-colors duration-200 hover:border-black/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                              >
+                                {/* Icon above the name until the form is 600 px wide; narrower tiles would wrap the caption. */}
+                                <span className="flex flex-col items-start gap-2.5 @min-[600px]:flex-row @min-[600px]:items-center @min-[600px]:gap-3">
+                                  <span className="grid size-10 shrink-0 place-items-center rounded-full border border-black/10 bg-paper text-ink/60 transition-colors duration-200 group-hover:text-ink">
+                                    <Icon />
+                                  </span>
+                                  <span className="flex flex-col gap-0.5">
+                                    <span className="text-[14px] font-semibold tracking-[-0.01em] text-ink/70">
+                                      {method.label}
+                                    </span>
+                                    <span className="text-[11.5px] text-soft">{UPCOMING_KIND_LABEL[method.kind]}</span>
+                                  </span>
+                                </span>
+                                <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-medium tracking-[0.05em] whitespace-nowrap text-soft uppercase @min-[480px]:px-2 @min-[480px]:tracking-[0.08em]">
+                                  Under development
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   </Section>
