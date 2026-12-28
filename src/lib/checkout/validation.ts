@@ -137,10 +137,10 @@ const FIELD_ORDER: readonly (readonly [keyof CheckoutErrors, string])[] = [
   ["address", "city"],
   ["address", "postalCode"],
   ["address", "country"],
-  ["card", "name"],
   ["card", "number"],
   ["card", "expiry"],
   ["card", "cvc"],
+  ["card", "name"],
 ];
 
 /**

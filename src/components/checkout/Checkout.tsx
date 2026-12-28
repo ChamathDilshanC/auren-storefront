@@ -4,9 +4,10 @@
  * @file Checkout.tsx
  * @description The checkout page (demo): delivery or store pickup, contact and address, payment
  * (test-mode card, cash on delivery, pay at pickup; buy-now-pay-later providers and wallets
- * listed as under development) and the order summary. Confirming runs a short simulated
- * payment, clears the bag and shows the confirmation with a printed receipt. Card details stay
- * in component state: they are never sent, stored or logged.
+ * shown with their logos as under development) and the order summary. On desktop everything
+ * fits one screen in three columns with the pay button in the summary; phones get a fixed pay
+ * bar. Confirming runs a short simulated payment, clears the bag and shows the confirmation
+ * with a printed receipt. Card details stay in component state: never sent, stored or logged.
  * @author ChamathDilshanC
  * @created 2026-12-28
  * @lastModified 2026-12-28
@@ -18,6 +19,7 @@ import { type FormEvent, useMemo, useRef, useState } from "react";
 
 import type { Catalog } from "@/lib/catalog/types";
 import {
+  type CardBrand,
   type CardInput,
   detectBrand,
   formatCardNumber,
@@ -40,7 +42,7 @@ import {
   reconcilePayment,
   UPCOMING_KIND_LABEL,
   UPCOMING_METHODS,
-  type UpcomingKind,
+  type UpcomingMethodId,
 } from "@/lib/checkout/payment-methods";
 import {
   type AddressInput,
@@ -58,18 +60,10 @@ import { notify, notifyProgress, notifyUnderDevelopment } from "@/lib/notify";
 import { useStoredValue, writeStoredValue } from "@/lib/use-stored-value";
 
 import { ChoiceCard, Section, SelectField, TextField } from "./checkout-fields";
-import {
-  ArrowLeftIcon,
-  CardIcon,
-  CashIcon,
-  InstalmentsIcon,
-  LockIcon,
-  StoreIcon,
-  TruckIcon,
-  WalletIcon,
-} from "./checkout-icons";
+import { ArrowLeftIcon, CardIcon, CashIcon, LockIcon, StoreIcon, TruckIcon } from "./checkout-icons";
 import { OrderConfirmation } from "./OrderConfirmation";
 import { OrderSummary, Placeholder } from "./OrderSummary";
+import { PaymentLogo } from "./payment-logos";
 
 /** How long the simulated payment takes, so the progress toast can be read. */
 const PROCESSING_MS = 1400;
@@ -86,7 +80,17 @@ const NO_ERRORS: CheckoutErrors = { contact: {}, address: {}, card: {} };
 
 const BRAND_LABEL = { visa: "Visa", mastercard: "Mastercard", amex: "Amex", unknown: "" } as const;
 const PAYMENT_ICON: Record<PaymentId, typeof CardIcon> = { card: CardIcon, cod: CashIcon, pickup: StoreIcon };
-const UPCOMING_ICON: Record<UpcomingKind, typeof CardIcon> = { bnpl: InstalmentsIcon, wallet: WalletIcon };
+/** The pay buttons live outside the form (summary, phone bar) and submit it through `form`. */
+const FORM_ID = "checkout-form";
+/** Logo heights that give the upcoming providers a similar visual weight in their tiles. */
+const UPCOMING_LOGO_SIZE: Record<UpcomingMethodId, string> = {
+  koko: "h-5",
+  mintpay: "h-4",
+  payzy: "h-5",
+  "apple-pay": "h-6",
+  "google-pay": "h-5",
+  paypal: "h-[18px]",
+};
 /**
  * The header and page share one centred column: up to 1440 px wide, so wide screens keep
  * space on both sides, with the page's side padding below that.
@@ -94,9 +98,9 @@ const UPCOMING_ICON: Record<UpcomingKind, typeof CardIcon> = { bnpl: Instalments
 const PAGE_COLUMN = "mx-auto w-full max-w-[1440px] px-[var(--pad)] min-[1280px]:px-12";
 /** The reassurance line under the submit button, per payment method. */
 const PAYMENT_NOTE: Record<PaymentId, string> = {
-  card: "Card details stay in this browser tab. They are never sent, saved or logged.",
-  cod: "Nothing is paid online. You pay the courier in cash on delivery.",
-  pickup: "Nothing is paid online. You pay at the store when you collect.",
+  card: "Card details never leave this browser tab.",
+  cod: "Nothing is paid online: pay the courier in cash.",
+  pickup: "Nothing is paid online: pay when you collect.",
 };
 
 /** Props of {@link Checkout}. */
@@ -219,314 +223,361 @@ export function Checkout({ catalog }: CheckoutProps) {
 
   const submitLabel =
     form.payment === "card" ? "Pay now" : form.payment === "cod" ? "Place order" : "Reserve for pickup";
+  const total = ready ? money(totals.totalUsd) : null;
+  const showForm = !placed && !(ready && lines.length === 0);
+  // The page title is the header's "Checkout" until the confirmation brings its own heading.
+  const Title = placed ? "p" : "h1";
 
   return (
     <div ref={scrollRef} className="fixed inset-0 overflow-y-auto overscroll-contain bg-white text-ink">
       <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur-md">
-        <div className={`${PAGE_COLUMN} flex h-16 items-center justify-between gap-4`}>
+        <div className={`${PAGE_COLUMN} grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-4`}>
           <Link
             href="/"
-            className="text-[13.5px] font-semibold tracking-[0.02em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            aria-label={`Back to the ${settings.store_name} lookbook`}
+            className="inline-flex items-center gap-2 justify-self-start text-[13px] font-semibold tracking-[0.02em] transition-colors hover:text-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
+            <ArrowLeftIcon className="size-4" />
             {settings.store_name}
           </Link>
-          <span className="hidden text-[11px] tracking-[0.22em] text-soft uppercase min-[640px]:inline">
-            Secure checkout
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-black/15 px-2.5 py-1 text-[11px] font-medium tracking-[0.04em]">
+          <Title className="text-[11.5px] font-medium tracking-[0.22em] uppercase">Checkout</Title>
+          <span
+            title="Demo store: no real payment is taken and nothing ships."
+            className="inline-flex items-center gap-1.5 justify-self-end rounded-full border border-black/15 px-2.5 py-1 text-[11px] font-medium tracking-[0.04em]"
+          >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-[#e0a100]" />
             Test mode
           </span>
         </div>
       </header>
 
-      <main className={`${PAGE_COLUMN} pt-8 pb-28 min-[900px]:pt-12`}>
+      <main className={`${PAGE_COLUMN} pt-5 pb-28 min-[900px]:pb-6`}>
         {placed ? (
           <OrderConfirmation order={placed} storeName={settings.store_name} />
+        ) : ready && lines.length === 0 ? (
+          <EmptyBag />
         ) : (
-          <>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-[13px] text-soft transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
-            >
-              <ArrowLeftIcon className="size-4" />
-              Back to the lookbook
-            </Link>
-            <div className="mt-5 mb-9 flex flex-wrap items-end justify-between gap-x-10 gap-y-3 min-[900px]:mb-12">
-              <h1 className="text-[clamp(30px,4.2vw,48px)] leading-none font-medium tracking-[-0.04em]">Checkout</h1>
-              <p className="max-w-[440px] text-[12.5px] leading-[1.55] text-soft">
-                Demo store: no real payment is taken and nothing ships. Card payments accept test cards only.
-              </p>
-            </div>
-
-            {ready && lines.length === 0 ? (
-              <EmptyBag />
-            ) : (
-              <div className="grid grid-cols-1 items-start gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_360px] min-[900px]:gap-12 min-[1100px]:grid-cols-[minmax(0,1fr)_400px] min-[1100px]:gap-20 min-[1280px]:grid-cols-[minmax(0,1fr)_440px] min-[1280px]:gap-24">
-                <OrderSummary
-                  className="min-[900px]:order-2"
-                  lines={lines}
-                  totals={totals}
-                  fulfilment={form.fulfilment}
-                  currency={currency}
-                  currencies={catalog.currencies}
-                  onCurrencyChange={(code) => writeStoredValue(STORAGE_KEYS.currency, code)}
-                  exchangeRates={catalog.exchange_rates}
-                  ready={ready}
-                />
-
-                {/* Two-up rows inside the form follow the form's own width (container queries):
-                    beside the summary at 900–1099 px the column is too narrow for them. */}
-                <form noValidate onSubmit={placeOrder} aria-busy={placing} className="@container min-w-0 min-[900px]:order-1">
-                  <Section id="fulfilment" step={1} title="Delivery method">
-                    <fieldset>
-                      <legend className="sr-only">Delivery method</legend>
-                      <div className="grid gap-3 @min-[480px]:grid-cols-2">
-                        <ChoiceCard
-                          name="fulfilment"
-                          value="delivery"
-                          checked={form.fulfilment === "delivery"}
-                          onSelect={setFulfilment}
-                          icon={<TruckIcon />}
-                          title="Delivery"
-                          description={settings.shipping_note || "Tracked delivery to your door."}
-                          aside={
-                            ready ? (
-                              totals.subtotalUsd >= settings.free_shipping_threshold_usd ? (
-                                "Free"
-                              ) : (
-                                money(settings.shipping_fee_usd)
-                              )
-                            ) : (
-                              <Placeholder className="w-10" />
-                            )
-                          }
-                        />
-                        <ChoiceCard
-                          name="fulfilment"
-                          value="pickup"
-                          checked={form.fulfilment === "pickup"}
-                          onSelect={setFulfilment}
-                          icon={<StoreIcon />}
-                          title="Store pickup"
-                          description={`Collect from the ${settings.store_name} store. We will contact you when your order is ready.`}
-                          aside="Free"
-                        />
-                      </div>
-                    </fieldset>
-                  </Section>
-
-                  <Section
-                    id="contact"
-                    step={2}
-                    title={form.fulfilment === "delivery" ? "Contact and shipping address" : "Contact details"}
-                  >
-                    <div className="grid gap-x-4 gap-y-5 @min-[480px]:grid-cols-2">
-                      <TextField
-                        id="contact-fullName"
-                        label="Full name"
-                        autoComplete="name"
-                        value={form.contact.fullName}
-                        onValueChange={setContact("fullName")}
-                        error={shown.contact.fullName}
-                        className="@min-[480px]:col-span-2"
-                      />
-                      <TextField
-                        id="contact-email"
-                        label="Email"
-                        type="email"
-                        autoComplete="email"
-                        inputMode="email"
-                        value={form.contact.email}
-                        onValueChange={setContact("email")}
-                        error={shown.contact.email}
-                        hint="For the order confirmation."
-                      />
-                      <TextField
-                        id="contact-phone"
-                        label="Phone"
-                        type="tel"
-                        autoComplete="tel"
-                        inputMode="tel"
-                        placeholder="+94 77 123 4567"
-                        value={form.contact.phone}
-                        onValueChange={setContact("phone")}
-                        error={shown.contact.phone}
-                        hint={form.fulfilment === "delivery" ? "For the courier." : "To arrange your pickup."}
-                      />
-                      {form.fulfilment === "delivery" && (
-                        <>
-                          <TextField
-                            id="address-line1"
-                            label="Street address"
-                            autoComplete="address-line1"
-                            value={form.address.line1}
-                            onValueChange={setAddress("line1")}
-                            error={shown.address.line1}
-                            className="@min-[480px]:col-span-2"
-                          />
-                          <TextField
-                            id="address-line2"
-                            label="Apartment, suite or floor"
-                            optional
-                            autoComplete="address-line2"
-                            value={form.address.line2}
-                            onValueChange={setAddress("line2")}
-                            error={shown.address.line2}
-                            className="@min-[480px]:col-span-2"
-                          />
-                          <TextField
-                            id="address-city"
-                            label="City"
-                            autoComplete="address-level2"
-                            value={form.address.city}
-                            onValueChange={setAddress("city")}
-                            error={shown.address.city}
-                          />
-                          <TextField
-                            id="address-postalCode"
-                            label="Postal code"
-                            autoComplete="postal-code"
-                            value={form.address.postalCode}
-                            onValueChange={setAddress("postalCode")}
-                            error={shown.address.postalCode}
-                          />
-                          <SelectField
-                            id="address-country"
-                            label="Country"
-                            autoComplete="country-name"
-                            value={form.address.country}
-                            options={COUNTRIES}
-                            onValueChange={setAddress("country")}
-                            error={shown.address.country}
-                            className="@min-[480px]:col-span-2"
-                          />
-                        </>
-                      )}
-                    </div>
-                  </Section>
-
-                  <Section
-                    id="payment"
-                    step={3}
-                    title="Payment"
-                    aside={
-                      <span className="inline-flex items-center gap-1.5 text-[12px] text-soft">
-                        <LockIcon className="size-4" />
-                        Nothing is charged
-                      </span>
-                    }
-                  >
-                    <fieldset>
-                      <legend className="sr-only">Payment method</legend>
-                      <div className="flex flex-col gap-3">
-                        {paymentOptionsFor(form.fulfilment).map((option) => {
-                          const Icon = PAYMENT_ICON[option.id];
-                          return (
-                            <ChoiceCard
-                              key={option.id}
-                              name="payment"
-                              value={option.id}
-                              checked={form.payment === option.id}
-                              onSelect={(value) => update({ ...form, payment: value as PaymentId })}
-                              icon={<Icon />}
-                              title={option.label}
-                              description={option.description}
-                              aside={
-                                option.id === "card" ? (
-                                  <span className="rounded-full bg-[#fff4d6] px-2 py-0.5 text-[10.5px] font-medium tracking-[0.06em] text-[#7a5600] uppercase">
-                                    Test
-                                  </span>
-                                ) : undefined
-                              }
-                            >
-                              {option.id === "card" ? (
-                                <CardFields
-                                  card={form.card}
-                                  errors={shown.card}
-                                  brandLabel={BRAND_LABEL[brand]}
-                                  onChange={setCard}
-                                  onFillTestCard={fillTestCard}
-                                />
-                              ) : null}
-                            </ChoiceCard>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-
-                    <div className="mt-7">
-                      <p className="text-[11px] tracking-[0.16em] text-soft uppercase">More ways to pay</p>
-                      <ul className="mt-3 grid grid-cols-2 gap-2.5 @min-[480px]:grid-cols-3">
-                        {UPCOMING_METHODS.map((method) => {
-                          const Icon = UPCOMING_ICON[method.kind];
-                          return (
-                            <li key={method.id}>
-                              <button
-                                type="button"
-                                aria-disabled="true"
-                                onClick={() => notifyUnderDevelopment(method.label)}
-                                className="group flex h-full w-full flex-col items-start gap-3 rounded-[3px] border border-dashed border-black/20 bg-white px-3.5 py-3.5 text-left transition-colors duration-200 hover:border-black/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                              >
-                                {/* Icon above the name until the form is 600 px wide; narrower tiles would wrap the caption. */}
-                                <span className="flex flex-col items-start gap-2.5 @min-[600px]:flex-row @min-[600px]:items-center @min-[600px]:gap-3">
-                                  <span className="grid size-10 shrink-0 place-items-center rounded-full border border-black/10 bg-paper text-ink/60 transition-colors duration-200 group-hover:text-ink">
-                                    <Icon />
-                                  </span>
-                                  <span className="flex flex-col gap-0.5">
-                                    <span className="text-[14px] font-semibold tracking-[-0.01em] text-ink/70">
-                                      {method.label}
-                                    </span>
-                                    <span className="text-[11.5px] text-soft">{UPCOMING_KIND_LABEL[method.kind]}</span>
-                                  </span>
-                                </span>
-                                <span className="rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10px] font-medium tracking-[0.05em] whitespace-nowrap text-soft uppercase @min-[480px]:px-2 @min-[480px]:tracking-[0.08em]">
-                                  Under development
-                                </span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  </Section>
-
-                  <div className="flex flex-col-reverse gap-4 border-t border-line pt-7 @min-[480px]:flex-row @min-[480px]:items-center @min-[480px]:justify-between">
-                    <Link
-                      href="/"
-                      className="inline-flex h-[52px] items-center justify-center rounded-[2px] border border-black/15 px-6 text-[13.5px] font-medium transition-colors duration-200 hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    >
-                      Back
-                    </Link>
-                    <button
-                      type="submit"
-                      disabled={placing || !ready}
-                      className="inline-flex h-[52px] items-center justify-between gap-8 rounded-[2px] bg-ink px-6 text-[13.5px] font-medium text-white transition-colors duration-300 hover:bg-[#2a2a2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-[#3a3a3a] @min-[480px]:min-w-[300px]"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        {placing && (
-                          <span
-                            aria-hidden="true"
-                            className="size-3.5 animate-spin rounded-full border-[1.5px] border-white/30 border-t-white"
-                          />
-                        )}
-                        {placing ? "Processing…" : submitLabel}
-                      </span>
-                      <span className="tabular-nums">
-                        {ready ? money(totals.totalUsd) : <Placeholder className="w-16 bg-white/20" />}
-                      </span>
-                    </button>
-                  </div>
-                  <p className="mt-4 flex items-start gap-2 text-[12px] leading-[1.5] text-soft">
-                    <LockIcon className="mt-px size-4 shrink-0" />
+          // Desktop (from 1100 px): details, payment and summary side by side, sized to fit one
+          // screen, with the pay button in the summary. Tablets: the form scrolls beside a sticky
+          // summary that holds the pay button. Phones: one column and a fixed pay bar.
+          <div className="grid grid-cols-1 items-start gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_340px] min-[900px]:gap-8 min-[1100px]:grid-cols-[minmax(0,1fr)_360px] min-[1280px]:grid-cols-[minmax(0,1fr)_380px] min-[1280px]:gap-10">
+            <OrderSummary
+              className="min-[900px]:order-2"
+              lines={lines}
+              totals={totals}
+              fulfilment={form.fulfilment}
+              currency={currency}
+              currencies={catalog.currencies}
+              onCurrencyChange={(code) => writeStoredValue(STORAGE_KEYS.currency, code)}
+              exchangeRates={catalog.exchange_rates}
+              ready={ready}
+              action={
+                <div className="flex flex-col gap-3">
+                  <PayButton label={submitLabel} total={total} placing={placing} disabled={placing || !ready} />
+                  <p className="flex items-start gap-2 text-[11.5px] leading-[1.5] text-soft">
+                    <LockIcon className="mt-px size-3.5 shrink-0" />
                     {PAYMENT_NOTE[form.payment]}
                   </p>
-                </form>
+                </div>
+              }
+            />
+
+            <form
+              id={FORM_ID}
+              noValidate
+              onSubmit={placeOrder}
+              aria-busy={placing}
+              className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-7 min-[900px]:order-1 min-[1100px]:grid-cols-2 min-[1280px]:gap-x-10"
+            >
+              {/* Each column is a size container: two-up rows follow the column's own width. */}
+              <div className="@container flex min-w-0 flex-col gap-6">
+                <Section id="fulfilment" step={1} title="Delivery">
+                  <fieldset>
+                    <legend className="sr-only">Delivery method</legend>
+                    <div className="grid gap-2.5 @min-[340px]:grid-cols-2">
+                      <ChoiceCard
+                        name="fulfilment"
+                        value="delivery"
+                        checked={form.fulfilment === "delivery"}
+                        onSelect={setFulfilment}
+                        icon={<TruckIcon className="size-4" />}
+                        title="Delivery"
+                        description={settings.shipping_note || "Tracked delivery to your door."}
+                        aside={
+                          ready ? (
+                            totals.subtotalUsd >= settings.free_shipping_threshold_usd ? (
+                              "Free"
+                            ) : (
+                              money(settings.shipping_fee_usd)
+                            )
+                          ) : (
+                            <Placeholder className="w-10" />
+                          )
+                        }
+                      />
+                      <ChoiceCard
+                        name="fulfilment"
+                        value="pickup"
+                        checked={form.fulfilment === "pickup"}
+                        onSelect={setFulfilment}
+                        icon={<StoreIcon className="size-4" />}
+                        title="Store pickup"
+                        description={`Collect from the ${settings.store_name} store. We will contact you when it is ready.`}
+                        aside="Free"
+                      />
+                    </div>
+                  </fieldset>
+                </Section>
+
+                <Section
+                  id="contact"
+                  step={2}
+                  title={form.fulfilment === "delivery" ? "Contact and address" : "Contact"}
+                >
+                  <div className="grid gap-3 @min-[280px]:grid-cols-2">
+                    <TextField
+                      id="contact-fullName"
+                      label="Full name"
+                      autoComplete="name"
+                      value={form.contact.fullName}
+                      onValueChange={setContact("fullName")}
+                      error={shown.contact.fullName}
+                      className="@min-[280px]:col-span-2"
+                    />
+                    <TextField
+                      id="contact-email"
+                      label="Email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      value={form.contact.email}
+                      onValueChange={setContact("email")}
+                      error={shown.contact.email}
+                    />
+                    <TextField
+                      id="contact-phone"
+                      label="Phone"
+                      type="tel"
+                      autoComplete="tel"
+                      inputMode="tel"
+                      placeholder="+94 77 123 4567"
+                      value={form.contact.phone}
+                      onValueChange={setContact("phone")}
+                      error={shown.contact.phone}
+                    />
+                    {form.fulfilment === "delivery" && (
+                      <>
+                        <TextField
+                          id="address-line1"
+                          label="Street address"
+                          autoComplete="address-line1"
+                          value={form.address.line1}
+                          onValueChange={setAddress("line1")}
+                          error={shown.address.line1}
+                          className="@min-[280px]:col-span-2"
+                        />
+                        <TextField
+                          id="address-line2"
+                          label="Apartment, suite"
+                          optional
+                          autoComplete="address-line2"
+                          value={form.address.line2}
+                          onValueChange={setAddress("line2")}
+                          error={shown.address.line2}
+                        />
+                        <TextField
+                          id="address-city"
+                          label="City"
+                          autoComplete="address-level2"
+                          value={form.address.city}
+                          onValueChange={setAddress("city")}
+                          error={shown.address.city}
+                        />
+                        <TextField
+                          id="address-postalCode"
+                          label="Postal code"
+                          autoComplete="postal-code"
+                          value={form.address.postalCode}
+                          onValueChange={setAddress("postalCode")}
+                          error={shown.address.postalCode}
+                        />
+                        <SelectField
+                          id="address-country"
+                          label="Country"
+                          autoComplete="country-name"
+                          value={form.address.country}
+                          options={COUNTRIES}
+                          onValueChange={setAddress("country")}
+                          error={shown.address.country}
+                        />
+                      </>
+                    )}
+                  </div>
+                </Section>
               </div>
-            )}
-          </>
+
+              <div className="@container flex min-w-0 flex-col gap-6">
+                <Section
+                  id="payment"
+                  step={3}
+                  title="Payment"
+                  aside={
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] text-soft">
+                      <LockIcon className="size-3.5" />
+                      Nothing is charged
+                    </span>
+                  }
+                >
+                  <fieldset>
+                    <legend className="sr-only">Payment method</legend>
+                    <div className="grid gap-2.5 @min-[340px]:grid-cols-2">
+                      {paymentOptionsFor(form.fulfilment).map((option) => {
+                        const Icon = PAYMENT_ICON[option.id];
+                        return (
+                          <ChoiceCard
+                            key={option.id}
+                            name="payment"
+                            value={option.id}
+                            checked={form.payment === option.id}
+                            onSelect={(value) => update({ ...form, payment: value as PaymentId })}
+                            icon={<Icon className="size-4" />}
+                            title={option.label}
+                            description={option.id === "card" ? <CardNetworks /> : option.description}
+                            aside={
+                              option.id === "card" ? (
+                                <span className="rounded-full bg-[#fff4d6] px-2 py-0.5 text-[10px] font-medium tracking-[0.06em] text-[#7a5600] uppercase">
+                                  Test
+                                </span>
+                              ) : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  {form.payment === "card" ? (
+                    <CardFields
+                      card={form.card}
+                      errors={shown.card}
+                      brand={brand}
+                      onChange={setCard}
+                      onFillTestCard={fillTestCard}
+                    />
+                  ) : (
+                    <p className="flex items-start gap-2.5 rounded-[3px] bg-paper px-3.5 py-3 text-[12.5px] leading-[1.5] text-soft">
+                      {form.payment === "cod" ? (
+                        <CashIcon className="mt-px size-4 shrink-0 text-ink" />
+                      ) : (
+                        <StoreIcon className="mt-px size-4 shrink-0 text-ink" />
+                      )}
+                      <span>
+                        Pay{" "}
+                        <span className="font-medium text-ink tabular-nums">{total ?? "the total"}</span>
+                        {form.payment === "cod"
+                          ? " in cash when the courier delivers your order."
+                          : " in cash or by card when you collect your order."}
+                      </span>
+                    </p>
+                  )}
+
+                  <UpcomingMethods />
+                </Section>
+              </div>
+            </form>
+          </div>
         )}
       </main>
+
+      {showForm && (
+        // Phones: the pay button stays in reach at the bottom of the screen.
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-[var(--pad)] py-2 backdrop-blur-md min-[900px]:hidden">
+          <PayButton label={submitLabel} total={total} placing={placing} disabled={placing || !ready} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Props of {@link PayButton}. */
+interface PayButtonProps {
+  label: string;
+  /** The formatted total, or null while the bag is being read. */
+  total: string | null;
+  placing: boolean;
+  disabled: boolean;
+}
+
+/**
+ * The submit button with the order total. It sits outside the form (in the summary, or the
+ * phone bar) and submits it through the `form` attribute.
+ * @param props - Label, total and busy state.
+ * @returns The button.
+ */
+function PayButton({ label, total, placing, disabled }: PayButtonProps) {
+  return (
+    <button
+      type="submit"
+      form={FORM_ID}
+      disabled={disabled}
+      className="inline-flex h-12 w-full items-center justify-between gap-6 rounded-[2px] bg-ink px-5 text-[13.5px] font-medium text-white transition-colors duration-300 hover:bg-[#2a2a2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-[#3a3a3a]"
+    >
+      <span className="flex items-center gap-2.5">
+        {placing && (
+          <span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-[1.5px] border-white/30 border-t-white" />
+        )}
+        {placing ? "Processing…" : label}
+      </span>
+      <span className="tabular-nums">{total ?? <Placeholder className="w-16 bg-white/20" />}</span>
+    </button>
+  );
+}
+
+/**
+ * The card networks accepted in test mode, as logos.
+ * @returns The logo row.
+ */
+function CardNetworks() {
+  return (
+    <span className="inline-flex items-center gap-1.5 align-middle">
+      <span className="sr-only">Visa, Mastercard or American Express</span>
+      <PaymentLogo id="visa" className="h-2.5" />
+      <PaymentLogo id="mastercard" className="h-3.5" />
+      <PaymentLogo id="amex" className="h-3.5" />
+    </span>
+  );
+}
+
+/**
+ * Buy-now-pay-later providers and wallets, shown with their logos. They are not built yet:
+ * each tile is `aria-disabled` and only explains that with a toast.
+ * @returns The logo grid.
+ */
+function UpcomingMethods() {
+  return (
+    <div className="mt-1">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] tracking-[0.16em] text-soft uppercase">More ways to pay</p>
+        <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-[10px] font-medium tracking-[0.08em] whitespace-nowrap text-soft uppercase">
+          Under development
+        </span>
+      </div>
+      <ul className="mt-2 grid grid-cols-3 gap-2">
+        {UPCOMING_METHODS.map((method) => (
+          <li key={method.id}>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-label={`${method.label}, ${UPCOMING_KIND_LABEL[method.kind].toLowerCase()}: under development`}
+              title={`${method.label}: under development`}
+              onClick={() => notifyUnderDevelopment(method.label)}
+              className="grid h-10 w-full place-items-center rounded-[3px] border border-dashed border-black/20 bg-white px-2 transition-colors duration-200 hover:border-black/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              <PaymentLogo id={method.id} className={UPCOMING_LOGO_SIZE[method.id]} />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -535,7 +586,7 @@ export function Checkout({ catalog }: CheckoutProps) {
 interface CardFieldsProps {
   card: CardInput;
   errors: CheckoutErrors["card"];
-  brandLabel: string;
+  brand: CardBrand;
   onChange: (key: keyof CardInput) => (value: string) => void;
   onFillTestCard: () => void;
 }
@@ -546,46 +597,33 @@ interface CardFieldsProps {
  * @param props - Card values, errors, the detected brand and handlers.
  * @returns The card fields.
  */
-function CardFields({ card, errors, brandLabel, onChange, onFillTestCard }: CardFieldsProps) {
+function CardFields({ card, errors, brand, onChange, onFillTestCard }: CardFieldsProps) {
   return (
-    <div className="grid gap-x-4 gap-y-5 @min-[480px]:grid-cols-2">
-      <div className="flex flex-col gap-3 rounded-[3px] bg-[#fff8e6] px-4 py-3 text-[12.5px] leading-[1.5] text-[#6b4c00] @min-[480px]:col-span-2 @min-[480px]:flex-row @min-[480px]:items-center @min-[480px]:justify-between">
-        <p>
-          Test mode: use <span className="font-medium tabular-nums">{formatCardNumber(PRIMARY_TEST_CARD.number)}</span>,
-          any future date and any 3-digit code.
-        </p>
-        <button
-          type="button"
-          onClick={onFillTestCard}
-          className="shrink-0 self-start rounded-[2px] border border-[#6b4c00]/30 px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-[#6b4c00]/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6b4c00] @min-[480px]:self-auto"
-        >
-          Use test card
-        </button>
-      </div>
-      <TextField
-        id="card-name"
-        label="Name on card"
-        autoComplete="off"
-        value={card.name}
-        onValueChange={onChange("name")}
-        error={errors.name}
-        className="@min-[480px]:col-span-2"
-      />
+    <div className="grid gap-3 rounded-[3px] border border-black/15 p-3 @min-[280px]:grid-cols-2">
+      <p className="rounded-[2px] bg-[#fff8e6] px-3 py-2 text-[11.5px] leading-[1.45] text-[#6b4c00] @min-[280px]:col-span-2">
+        Test card <span className="font-medium tabular-nums">{formatCardNumber(PRIMARY_TEST_CARD.number)}</span> · any
+        future date · any CVC
+      </p>
       <TextField
         id="card-number"
         label="Card number"
+        labelAside={
+          <button
+            type="button"
+            onClick={onFillTestCard}
+            className="text-[11.5px] font-medium text-[#7a5600] underline decoration-[#7a5600]/40 underline-offset-2 transition-colors hover:decoration-[#7a5600] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7a5600]"
+          >
+            Use test card
+          </button>
+        }
         autoComplete="off"
         inputMode="numeric"
         placeholder="1234 1234 1234 1234"
         value={card.number}
         onValueChange={(value) => onChange("number")(formatCardNumber(value))}
         error={errors.number}
-        trailing={
-          brandLabel ? (
-            <span className="text-[10.5px] font-semibold tracking-[0.12em] text-soft uppercase">{brandLabel}</span>
-          ) : undefined
-        }
-        className="@min-[480px]:col-span-2"
+        trailing={brand === "unknown" ? undefined : <PaymentLogo id={brand} className="h-4" />}
+        className="@min-[280px]:col-span-2"
       />
       <TextField
         id="card-expiry"
@@ -607,6 +645,15 @@ function CardFields({ card, errors, brandLabel, onChange, onFillTestCard }: Card
         value={card.cvc}
         onValueChange={(value) => onChange("cvc")(value.replace(/\D/g, ""))}
         error={errors.cvc}
+      />
+      <TextField
+        id="card-name"
+        label="Name on card"
+        autoComplete="off"
+        value={card.name}
+        onValueChange={onChange("name")}
+        error={errors.name}
+        className="@min-[280px]:col-span-2"
       />
     </div>
   );
