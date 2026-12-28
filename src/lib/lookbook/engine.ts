@@ -36,6 +36,7 @@ import {
   FIG_OUT_BLUR_PX,
   FIG_OUT_OFFSET_VW,
   FIG_OUT_SCALE,
+  FULLSCREEN_ORIGIN_Y,
   FULLSCREEN_SCALE,
   HOTSPOTS_IN_BEFORE_END_MS,
   INFO_IN,
@@ -437,6 +438,8 @@ export class LookbookEngine implements LookbookHost {
     });
     this.activeViews = [this.views[this.index]];
     this.ui.layers.replaceChildren(...this.views.map((view) => view.layer), this.ui.seam);
+    this.ui.layers.style.setProperty("--fs-scale", String(FULLSCREEN_SCALE));
+    this.ui.layers.style.setProperty("--fs-origin-y", `${FULLSCREEN_ORIGIN_Y * 100}%`);
   }
 
   /** Sizes every figure for the viewport, keeps tags on screen and refits the wordmark. */

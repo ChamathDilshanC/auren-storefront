@@ -131,7 +131,8 @@
 .layers {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 90%;
+  /* Set by the engine from FULLSCREEN_ORIGIN_Y (constants.ts). */
+  transform-origin: 50% var(--fs-origin-y);
   transition: transform 1s var(--ease);
 }
 
@@ -841,7 +842,7 @@
 }
 
 .lb.is-fs .layers {
-  transform: scale(1.14);
+  transform: scale(var(--fs-scale));
 }
 
 .lb.is-fs .counter,

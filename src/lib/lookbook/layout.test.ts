@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { FULLSCREEN_ORIGIN_Y, FULLSCREEN_SCALE } from "./constants";
 import { computeCardFigure, computeFigureLayout, INDEX_FIGURE, scaleAroundCentre } from "./layout";
 
 const ASPECT = 1744 / 2336;
@@ -52,6 +53,19 @@ describe("scaleAroundCentre", () => {
     expect(scaleAroundCentre(500, 1000, 1.14)).toBe(500);
     expect(scaleAroundCentre(600, 1000, 1.5)).toBe(650);
     expect(scaleAroundCentre(400, 1000, 1)).toBe(400);
+  });
+});
+
+describe("fullscreen zoom", () => {
+  // Where a stage height (fraction of the viewport) lands once the layers are scaled.
+  const zoomed = (y: number) => FULLSCREEN_ORIGIN_Y + (y - FULLSCREEN_ORIGIN_Y) * FULLSCREEN_SCALE;
+
+  it("leaves headroom above the model and room below the feet", () => {
+    const { top, height } = computeFigureLayout(LOOK_01, ASPECT, 1920, 916);
+    const head = zoomed((top + LOOK_01.y0 * height) / 916);
+    const feet = zoomed((top + LOOK_01.y1 * height) / 916);
+    expect(head).toBeCloseTo(0.055, 3);
+    expect(feet).toBeCloseTo(0.935, 3);
   });
 });
 
