@@ -3,9 +3,12 @@
     "store_name": "AUREN",
     "free_shipping_threshold_usd": 500,
     "shipping_fee_usd": 25,
-    "shipping_note": "Express shipping in 2–4 business days, tracked and insured. Free returns within 30 days, unworn and with tags attached."
+    "shipping_note": "Express shipping in 2–4 business days, tracked and insured. Free returns within 30 days, unworn and with tags attached.",
+    "default_currency": "LKR",
+    "live_exchange_rates": true
   },
   "currencies": [
+    { "code": "LKR", "symbol": "Rs", "rate": 333, "decimals": 2, "sort_order": 0, "is_active": true },
     { "code": "USD", "symbol": "$", "rate": 1, "decimals": 2, "sort_order": 1, "is_active": true },
     { "code": "EUR", "symbol": "€", "rate": 0.92, "decimals": 2, "sort_order": 2, "is_active": true },
     { "code": "GBP", "symbol": "£", "rate": 0.79, "decimals": 2, "sort_order": 3, "is_active": true },

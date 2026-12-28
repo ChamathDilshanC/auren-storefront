@@ -3,20 +3,23 @@
 /**
  * @file Lookbook.tsx
  * @description React shell of the lookbook: server-rendered chrome markup with `data-el` hooks,
- * handed to the imperative {@link LookbookEngine} after hydration.
+ * handed to the imperative {@link LookbookEngine} after hydration together with the app services
+ * it needs (toasts, client-side navigation to the checkout).
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/components/lookbook
  */
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import type { Catalog } from "@/lib/catalog/types";
 import { LookbookEngine } from "@/lib/lookbook/engine";
 import { collabName, lookTotalUsd, pad2, positionsLabel } from "@/lib/lookbook/format";
 import { formatUsdIn, resolveCurrency } from "@/lib/lookbook/money";
+import { notify } from "@/lib/notify";
 
 import "./lookbook.css";
 
@@ -37,19 +40,27 @@ export interface LookbookProps {
  */
 export function Lookbook({ catalog }: LookbookProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const recording = new URLSearchParams(window.location.search).has("rec");
-    const engine = new LookbookEngine(root, catalog, { recording });
+    const engine = new LookbookEngine(root, catalog, {
+      recording,
+      notify: (message, tone) => notify(message, tone),
+      navigate: (href) => router.push(href),
+    });
     engine.start();
+    // The bag drawer leads to the checkout; warm it up so the step feels instant.
+    router.prefetch("/checkout");
     return () => engine.destroy();
-  }, [catalog]);
+  }, [catalog, router]);
 
   const first = catalog.looks[0];
   const store = catalog.settings.store_name;
-  const base = resolveCurrency(catalog.currencies, null);
+  // Server render uses the store default; the engine then applies the shopper's stored choice.
+  const base = resolveCurrency(catalog.currencies, null, catalog.settings.default_currency);
 
   return (
     <div ref={rootRef} className="lb is-pre">
@@ -299,11 +310,6 @@ export function Lookbook({ catalog }: LookbookProps) {
         <div className="lens-in" data-el="lens-inner">
           <span className="lens-chip">2.4×</span>
         </div>
-      </div>
-
-      <div className="toast" data-el="toast" role="status">
-        <i className="toast-dot" aria-hidden="true" />
-        <span data-el="toast-text" />
       </div>
 
       <div className="cursor" data-el="cursor" aria-hidden="true">

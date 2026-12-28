@@ -3,7 +3,9 @@
 The AUREN **interactive techwear lookbook**: one full-viewport slide per collaboration
 look, with a cut-out model on a seamless studio floor and frosted, shoppable hotspot tags.
 Slides change with a clip-path wipe. Quick view, bag, search, index, hold-to-zoom and
-fullscreen all run without the page ever scrolling.
+fullscreen all run without the page ever scrolling. The bag leads to a demo **checkout**
+(`/checkout`) with delivery or store pickup, test-mode card, cash on delivery and pay at
+pickup, and an order confirmation with a printed, tear-off receipt.
 
 Part of the [AUREN platform](https://github.com/ChamathDilshanC/auren), mounted at
 `apps/storefront`. The parent repository holds the requirements (`docs/PRD.md`),
@@ -18,19 +20,30 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Slide choreography: 1150 ms clip-path wipe with seam, counter reels, wordmark, info lines | Implemented · Verified (browser) |
 | Navigation by arrows, keys (← →), drag, wheel, hint dots, index and search | Implemented · Verified (browser) |
 | Hotspot tags with size chips, smart placement, fly-to-bag, count roll, toast | Implemented · Verified (browser) |
+| Toasts through goey-toast (lookbook and checkout), lifted clear of the bottom row | Implemented · Verified (browser) |
 | Quick view, bag drawer (qty, remove, totals, free-shipping note), add whole look | Implemented · Verified (browser) |
 | Currencies with counting price transitions; bag and currency persisted in `localStorage` | Implemented · Verified (browser, Vitest) |
+| Store default currency (LKR in the seed) and live daily exchange rates supplied by the API | Implemented · Verified (browser, Vitest) |
+| Checkout: delivery or pickup, contact and address validation, order summary, currency switch | Implemented · Verified (browser, Vitest) |
+| Payments: test-mode card (test numbers only), cash on delivery, pay at pickup; Koko, Mintpay, Payzy and wallets listed as under development | Implemented · Verified (browser, Vitest) |
+| Order confirmation with a printed, tear-off receipt (vendored Kokonut UI receipt printer) | Implemented · Verified (browser) |
 | Hold-to-zoom lens (200 ms, 2.4×), fullscreen (`F`), custom cursor, `?rec` mode, intro loader | Implemented · Verified (browser) |
-| Responsive rules at 1100 / 900 / 640 px | Implemented · Verified (browser, see below) |
+| Responsive rules at 1100 / 900 / 640 px (checkout form rows use container queries) | Implemented · Verified (browser, see below) |
 | Reduced motion (all animations collapse to instant changes) | Implemented · Verified (Vitest, CSS review) |
 | Security headers on every route; CSP and anti-framing in production builds | Implemented · Verified (Vitest, `pnpm start` + browser) |
 
 ## Stack
 
 Next.js 16 (App Router, Cache Components, Turbopack) · React 19 · TypeScript (`strict`) ·
-Tailwind CSS v4 for tokens and the base layer · a dedicated `lookbook.css` for the
-pixel-specified choreography · Vitest + jsdom. There are no runtime dependencies beyond
-Next.js and React.
+Tailwind CSS v4 for tokens, the base layer and the checkout · a dedicated `lookbook.css` for
+the pixel-specified choreography · Vitest + jsdom.
+
+Runtime dependencies besides Next.js and React (all MIT, versions pinned):
+
+| Package | Why |
+|---|---|
+| `goey-toast` (+ its peer `motion`) | Toast notifications, built on Sonner |
+| `clsx`, `tailwind-merge` | The `cn()` class helper (`src/lib/utils.ts`) used by the checkout and the vendored receipt printer |
 
 ## Prerequisites
 
@@ -79,8 +92,10 @@ bootstrap cannot carry a per-request nonce (Next.js CSP guide, "Without Nonces")
 never allowed. Development (`pnpm dev`) skips the CSP and `X-Frame-Options` so hot reload
 and iframe previews keep working. Strict-Transport-Security comes from the host (Vercel).
 
-Adding a third-party script, font, or browser-side request means adding its origin to the
-policy and to the unit test. Vercel's preview toolbar is blocked by this policy on preview
+The checkout and the toasts make no browser-side requests and load no third-party code, so
+the policy is unchanged for them (verified with a `securitypolicyviolation` listener on a
+production build). Adding a third-party script, font, or browser-side request means adding
+its origin to the policy and to the unit test. Vercel's preview toolbar is blocked by this policy on preview
 deployments; production deployments do not inject it.
 
 ## Scripts and quality gates
@@ -96,6 +111,57 @@ deployments; production deployments do not inject it.
 All four gates (`lint`, `typecheck`, `test`, `build`) run in CI (`.github/workflows/ci.yml`)
 on every pull request and on pushes to `main`.
 
+## Checkout
+
+`/checkout` (`src/app/checkout/page.tsx`, a server page) reads the same cached catalog and
+renders the client `Checkout`. It is marked `noindex`. The bag and currency come from the
+`localStorage` keys the lookbook writes, through `useStoredValue` (`useSyncExternalStore`),
+so the page stays in step with other tabs. Every price comes from the catalog, never from
+storage.
+
+1. **Delivery method.** Delivery (the store's shipping fee, free over the threshold) or store
+   pickup (free; the summary shows the saving).
+2. **Contact and address.** Validated on submit and then live. The first invalid field
+   takes focus and an error toast appears.
+3. **Payment.** Credit or debit card in **test mode**, cash on delivery (delivery only) or pay
+   at pickup (pickup only). Koko, Mintpay and Payzy (buy now, pay later) and Apple Pay,
+   Google Pay and PayPal are listed as **under development**: they are `aria-disabled`
+   buttons that only show a toast. The coupon field is also a placeholder.
+4. **Confirm.** A 1.4 s simulated step shows a progress toast, then the bag is cleared, the
+   card fields are emptied and the confirmation shows the order number and a receipt that
+   prints, can be pulled down to tear off, and can be printed again.
+
+Nothing is sent anywhere: this is a demo with no order backend. The order number is made in
+the browser.
+
+### Test cards
+
+Only these numbers pass, with any future expiry date and any 3-digit code (4 for Amex). Real
+card numbers are rejected with "Test mode: only test cards are accepted".
+
+| Number | Brand |
+|---|---|
+| 4242 4242 4242 4242 | Visa (filled by **Use test card**) |
+| 4000 0566 5566 5556 | Visa debit |
+| 5555 5555 5555 4444 | Mastercard |
+| 2223 0031 2200 3222 | Mastercard (2-series) |
+| 3782 822463 10005 | American Express |
+
+Card details live only in component state. They are never sent, stored or logged, the
+inputs use `autocomplete="off"` so browsers do not offer saved cards, and they are cleared
+when the order is confirmed.
+
+### Layout notes
+
+- The document still never scrolls. The checkout scrolls inside its own fixed container,
+  with a sticky header.
+- At 900 px and wider the order summary is a sticky sidebar (360 px, 400 px from 1100 px);
+  below 900 px it collapses into a "Show order summary" bar above the form.
+- Two-up rows inside the form (delivery cards, field pairs, the payment tiles) follow the
+  form's own width through container queries, so they stack beside the sidebar at
+  900–1099 px.
+- Inputs use 16 px text below 640 px so iOS does not zoom into them.
+
 ## Architecture
 
 ```mermaid
@@ -107,6 +173,12 @@ flowchart LR
   L -->|useEffect| E["lib/lookbook/engine.ts<br/>LookbookEngine"]
   E --> M["pure modules<br/>layout · money · bag · search<br/>placement · crop · format"]
   E --> V["view controllers<br/>wordmark · hotspots · panels · quick view<br/>bag drawer · search · index · lens · cursor"]
+  E -->|"checkout()"| K["app/checkout/page.tsx<br/>(server)"]
+  K -->|getCatalog| C
+  K --> CO["components/checkout/Checkout.tsx<br/>(client)"]
+  CO --> CL["lib/checkout<br/>cards · order · validation<br/>payment-methods"]
+  L -. "notify()" .-> T["lib/notify.ts<br/>goey-toast"]
+  CO -. "notify()" .-> T
 ```
 
 - **Data.** `getCatalog()` is a `'use cache'` function with
@@ -122,16 +194,30 @@ flowchart LR
   double-mounts and Fast Refresh leave no duplicates behind.
 - **Timings.** Every specified duration, easing and threshold lives in
   `src/lib/lookbook/constants.ts`.
+- **Toasts.** The engine stays free of React: it calls `options.notify(message, tone)`,
+  which `Lookbook.tsx` maps to `notify()` in `src/lib/notify.ts`. `AppToaster` (root
+  layout) hosts goey-toast with sounds off and Escape left to the panels.
+- **Currency.** The catalog's `settings.default_currency` is the first-visit currency; a
+  stored choice wins. The API applies live daily rates to the catalog when it can and says
+  so in `exchange_rates` (`live` with a date, or `stored`).
 
 ### Layout
 
 ```text
 src/
-├── app/                  layout (Inter Tight, metadata), page, global tokens
-├── components/lookbook/  Lookbook.tsx (client shell) + lookbook.css (choreography)
+├── app/                  layout (Inter Tight, metadata, toaster), page, checkout/, tokens
+├── components/
+│   ├── lookbook/         Lookbook.tsx (client shell) + lookbook.css (choreography)
+│   ├── checkout/         Checkout, OrderSummary, OrderConfirmation, fields, icons, thumbs
+│   ├── ui/               vendored Kokonut UI receipt printer (MIT; changes listed in its header)
+│   └── app-toaster.tsx   the goey-toast host
 └── lib/
     ├── catalog/          types, normalise, server loader, bundled seed
+    ├── checkout/         pure checkout rules: cards, order totals, validation, payment methods
     ├── lookbook/         engine + controllers + pure modules (*.test.ts beside them)
+    ├── notify.ts         toast helpers (notify, under development, progress)
+    ├── use-stored-value.ts  localStorage as an external store (cross-tab)
+    ├── utils.ts          cn() class helper
     └── security-headers.ts  response headers and CSP for next.config.ts
 ```
 
@@ -150,8 +236,12 @@ src/
 
 - Panels are `role="dialog"` with `aria-modal`. The open panel traps Tab and Shift+Tab and
   returns focus to its trigger when it closes. Closed panels are `inert`.
-- Slide changes are announced through a polite live region. Toasts use `role="status"`.
+- Slide changes are announced through a polite live region. goey-toast announces toasts
+  through its own visually hidden `role="status"` region (errors through `role="alert"`).
 - All controls are real buttons with visible focus.
+- Checkout: native radios inside the option cards (arrow keys work), labels on every field,
+  errors linked with `aria-describedby` and `aria-invalid`, focus moved to the first invalid
+  field, and focus moved to the confirmation heading after an order.
 - `prefers-reduced-motion` collapses every WAAPI animation and timer delay to zero
   (`Motion` in `src/lib/lookbook/dom.ts`). A CSS override covers the stylesheet animations.
 
@@ -167,6 +257,14 @@ On 2026-12-28 a production build (`pnpm build && pnpm start`) was checked in Chr
 the security headers on: the shell hydrated, look images loaded, slide changes and quick
 view worked, and no `securitypolicyviolation` event fired.
 
+On 2026-12-28 the checkout was checked in Chrome against the local API: bag → Checkout
+navigation, empty-form validation and focus, a non-test card rejected, **Use test card**,
+card, cash on delivery and pay-at-pickup orders, the under-development and coupon toasts,
+the currency switch, the confirmation with the printing receipt and the tear-off, the bag
+cleared in other tabs, and the lookbook's add-to-bag toasts. Desktop (2304 px) was checked
+in the window; 390, 640 and 900 px in same-origin iframes, with no horizontal overflow. A
+production build showed no `securitypolicyviolation` event during the whole flow.
+
 Reduced motion was verified by unit test only. No assistive-technology run has been done
 yet (**Open Question**).
 
@@ -178,6 +276,8 @@ yet (**Open Question**).
 | Dev overlay: "URL data during prerendering" | A `cacheLife` `stale` below 5 min keeps data out of the App Shell. Keep `stale` at 300 or more. |
 | Hydration warning about attributes on `<html>` | A browser extension injected them. `<html>` sets `suppressHydrationWarning` for that reason only. |
 | Port 3000 in use | Stop the other process, or run `pnpm exec next dev --port <n>`. |
+| "Test mode: only test cards are accepted" | The checkout accepts only the numbers in [Test cards](#test-cards). |
+| Checkout says the bag is empty | The bag is per browser origin (`localStorage`): `localhost:3000` and the deployed site keep separate bags. |
 | A new script, font or browser-side request (or a plain-`http:` image) is blocked in production | The CSP does not allow it. Add the origin in `src/lib/security-headers.ts` and its test, or serve the image over HTTPS. |
 
 ## Contributing

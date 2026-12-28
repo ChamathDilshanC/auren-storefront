@@ -1,14 +1,15 @@
 /**
  * @file normalize.ts
  * @description Validates untrusted catalog JSON at the API boundary and normalises it into the
- * storefront's `Catalog` shape (published content only, display order, active currencies).
+ * storefront's `Catalog` shape (published content only, display order, active currencies, a
+ * default currency that is always one of them).
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/catalog
  */
 
-import type { Catalog, Currency, Look, Product, StoreSettings, TagSide } from "./types";
+import type { Catalog, Currency, ExchangeRates, Look, Product, StoreSettings, TagSide } from "./types";
 
 type Json = Record<string, unknown>;
 
@@ -18,12 +19,33 @@ const isString = (value: unknown): value is string => typeof value === "string";
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(isString);
 const byOrder = (a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order;
 
+/** Currency every stored price is in; also the default for payloads without one. */
+const BASE_CODE = "USD";
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 function parseSettings(raw: unknown): StoreSettings | null {
   if (!isObject(raw)) return null;
   const { store_name, free_shipping_threshold_usd, shipping_fee_usd, shipping_note } = raw;
   if (!isString(store_name) || !isFiniteNumber(free_shipping_threshold_usd)) return null;
   if (!isFiniteNumber(shipping_fee_usd) || !isString(shipping_note)) return null;
-  return { store_name, free_shipping_threshold_usd, shipping_fee_usd, shipping_note };
+  // Older API versions (and seeds) have no default currency or live-rate switch.
+  const default_currency =
+    isString(raw.default_currency) && CURRENCY_CODE.test(raw.default_currency) ? raw.default_currency : BASE_CODE;
+  const live_exchange_rates = raw.live_exchange_rates !== false;
+  return {
+    store_name,
+    free_shipping_threshold_usd,
+    shipping_fee_usd,
+    shipping_note,
+    default_currency,
+    live_exchange_rates,
+  };
+}
+
+function parseExchangeRates(raw: unknown): ExchangeRates {
+  if (!isObject(raw) || raw.source !== "live") return { source: "stored", as_of: null };
+  return { source: "live", as_of: isString(raw.as_of) && DATE.test(raw.as_of) ? raw.as_of : null };
 }
 
 function parseCurrency(raw: unknown): Currency | null {
@@ -98,7 +120,8 @@ function parseLook(raw: unknown): Look | null {
 /**
  * Validates and normalises catalog JSON. Malformed looks, products or currencies are dropped
  * individually; the whole payload is rejected only when the settings or the lists are missing
- * or when no published look remains (the lookbook needs at least one slide).
+ * or when no published look remains (the lookbook needs at least one slide). A default
+ * currency that is missing or not active becomes USD; `exchange_rates` defaults to stored.
  * @param raw - Parsed JSON from the API or the bundled seed.
  * @returns The normalised catalog, or `null` when the payload is unusable.
  */
@@ -115,5 +138,14 @@ export function normalizeCatalog(raw: unknown): Catalog | null {
     .filter((look): look is Look => look !== null && look.is_published)
     .sort(byOrder);
   if (looks.length === 0) return null;
-  return { settings, currencies, looks };
+  // The default must be selectable; otherwise shoppers start in the base currency.
+  const defaultCurrency = currencies.some((currency) => currency.code === settings.default_currency)
+    ? settings.default_currency
+    : BASE_CODE;
+  return {
+    settings: { ...settings, default_currency: defaultCurrency },
+    currencies,
+    looks,
+    exchange_rates: parseExchangeRates(raw.exchange_rates),
+  };
 }

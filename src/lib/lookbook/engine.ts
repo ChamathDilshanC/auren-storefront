@@ -6,7 +6,7 @@
  * (ADR-0003): the choreography is timed to the millisecond and never re-renders React.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-25
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
@@ -58,9 +58,9 @@ import {
 } from "./constants";
 import { Cursor } from "./cursor";
 import { cancelAnimations, finished, h, Motion, q } from "./dom";
-import { flyToBag, rollMasked, Toast } from "./feedback";
+import { flyToBag, rollMasked } from "./feedback";
 import { collabCaps, collabName, lookTotalUsd, pad2, positionsLabel, productName } from "./format";
-import type { LookbookHost } from "./host";
+import type { LookbookHost, ToastTone } from "./host";
 import { buildSpot, resetSpots, type Spot, spotsIn, spotsOut, TagController } from "./hotspots";
 import { IndexOverlay } from "./index-overlay";
 import { computeFigureLayout, type FigureLayout, scaleAroundCentre } from "./layout";
@@ -72,10 +72,14 @@ import { QuickView } from "./quick-view";
 import { SearchOverlay } from "./search-overlay";
 import { Wordmark } from "./wordmark";
 
-/** Engine switches. */
+/** Engine switches and the app services the engine reaches through its React shell. */
 export interface EngineOptions {
   /** `?rec`: larger cursor for screen recordings, no loader. */
   recording: boolean;
+  /** Shows a short notification through the app-wide toaster. */
+  notify: (message: string, tone: ToastTone) => void;
+  /** Client-side navigation to another route (the checkout). */
+  navigate: (href: string) => void;
 }
 
 /** One look's layer and the elements the engine animates. */
@@ -107,6 +111,8 @@ const INFO_LINES: InfoLine[] = ["collab", "season", "positions", "sizes", "total
 const SHOWN = "inset(0 0 0 0)";
 /** Accessible name of the bag button. */
 const bagLabel = (count: number) => `Bag, ${count} ${count === 1 ? "item" : "items"}`;
+/** The checkout route the bag drawer leads to. */
+const CHECKOUT_HREF = "/checkout";
 /** How quickly the wordmark returns after a cancelled drag (per-frame lerp factor). */
 const DRAG_RETURN_LERP = 0.12;
 
@@ -140,7 +146,6 @@ export class LookbookEngine implements LookbookHost {
   private readonly indexOverlay: IndexOverlay;
   private readonly cursor: Cursor;
   private readonly lens: Lens;
-  private readonly toastView: Toast;
   private unsubscribeBag: () => void = () => undefined;
 
   private readonly pointer = { tx: 0, ty: 0, sx: 0, sy: 0 };
@@ -173,7 +178,11 @@ export class LookbookEngine implements LookbookHost {
         this.productLook.set(product.id, index);
       }
     });
-    this.currency = resolveCurrency(catalog.currencies, readStorage(STORAGE_KEYS.currency));
+    this.currency = resolveCurrency(
+      catalog.currencies,
+      readStorage(STORAGE_KEYS.currency),
+      catalog.settings.default_currency,
+    );
     this.bag = new BagStore(new Set(this.products.keys()));
 
     this.wordmark = new Wordmark(this.ui.wordmark, this.motion);
@@ -184,7 +193,6 @@ export class LookbookEngine implements LookbookHost {
     this.indexOverlay = new IndexOverlay(this, q(root, "index"), this.panels);
     this.cursor = new Cursor(root, this.signal);
     this.lens = new Lens(root);
-    this.toastView = new Toast(q(root, "toast"), q(root, "toast-text"));
     root.classList.toggle("is-rec", options.recording);
   }
 
@@ -223,7 +231,6 @@ export class LookbookEngine implements LookbookHost {
     this.unsubscribeBag();
     this.tags.dispose();
     this.cursor.dispose();
-    this.toastView.dispose();
     this.lens.close();
     this.panels.close(false);
     this.setMenu(false);
@@ -272,15 +279,20 @@ export class LookbookEngine implements LookbookHost {
     this.quickView.show(product);
   }
 
-  toast(message: string): void {
-    this.toastView.show(message);
+  toast(message: string, tone: ToastTone = "info"): void {
+    if (!this.destroyed) this.options.notify(message, tone);
+  }
+
+  checkout(): void {
+    this.panels.close(false);
+    this.options.navigate(CHECKOUT_HREF);
   }
 
   addToBag(product: Product, size: string, source: Element | null): void {
     const message = `Added — ${productName(product)}, ${size}`;
     if (!source?.isConnected || this.motion.reduced) {
       this.bag.add(product.id, size);
-      this.toast(message);
+      this.toast(message, "success");
       return;
     }
     // The count rolls when the thumbnail lands, so hold this unit back from the label until then.
@@ -298,7 +310,7 @@ export class LookbookEngine implements LookbookHost {
       if (this.destroyed) return;
       this.pendingFlights -= 1;
       this.updateBagCount(true);
-      this.toast(message);
+      this.toast(message, "success");
     });
   }
 
@@ -566,7 +578,7 @@ export class LookbookEngine implements LookbookHost {
   private setCurrency(code: string): void {
     this.setMenu(false);
     if (code === this.currency.code) return;
-    this.currency = resolveCurrency(this.catalog.currencies, code);
+    this.currency = resolveCurrency(this.catalog.currencies, code, this.catalog.settings.default_currency);
     writeStorage(STORAGE_KEYS.currency, this.currency.code);
     this.markCurrencyOptions();
     const label = this.ui.currencyCode;

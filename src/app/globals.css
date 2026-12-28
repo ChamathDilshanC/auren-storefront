@@ -1,13 +1,18 @@
 /*
  * File: globals.css
- * Description: Tailwind base layer, AUREN design tokens and page-level rules (the page never
- *   scrolls; reduced-motion users get instant transitions).
+ * Description: Tailwind base layer, AUREN design tokens and page-level rules (the document never
+ *   scrolls: the lookbook is full-viewport and the checkout scrolls inside its own container;
+ *   reduced-motion users get instant transitions).
  * Author: ChamathDilshanC
  * Created: 2026-12-24
- * Last Modified: 2026-12-24
+ * Last Modified: 2026-12-28
  */
 
 @import "tailwindcss";
+
+/* The storefront has one light theme. `dark:` utilities (from vendored components) apply only
+   under an explicit .dark ancestor, which the app never sets, not on OS dark mode. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --bg: #e4e4e4;
@@ -20,6 +25,12 @@
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   --exit: cubic-bezier(0.7, 0, 0.84, 0);
   --pad: clamp(16px, 2.6vw, 38px);
+  /* Checkout (white surface): secondary text that meets WCAG AA on white, states. */
+  --soft: #6b6b6b;
+  --paper: #f6f6f6;
+  --error: #d0312d;
+  --ok: #17703c;
+  --ok-bg: #edf7f0;
 }
 
 @theme inline {
@@ -27,6 +38,12 @@
   --color-ink: var(--ink);
   --color-mute: var(--mute);
   --color-blue: var(--blue);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-paper: var(--paper);
+  --color-error: var(--error);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
   --font-sans: var(--font-inter-tight), "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
@@ -49,6 +66,15 @@ body {
 ::selection {
   background: var(--ink);
   color: #c4c4c4;
+}
+
+/* Toasts (goey-toast on Sonner): below 600 px Sonner ignores the toaster's `offset` and uses a
+   16 px mobile offset, which covers the lookbook's bottom row (total and add-look button).
+   Reuse the desktop offset there; `:root` outranks Sonner's runtime-injected rule. */
+@media (max-width: 600px) {
+  :root [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: var(--offset-bottom);
+  }
 }
 
 /* Reduced motion: the engine zeroes its own durations; this covers CSS transitions and keyframes.

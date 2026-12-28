@@ -1,10 +1,11 @@
 /**
  * @file bag-drawer.ts
  * @description The bag drawer: line rows with crop thumbnails and quantity controls, the
- * collapsing remove animation, the empty state and the subtotal / shipping / total footer.
+ * collapsing remove animation, the empty state and the subtotal / shipping / total footer with
+ * the button that leads to the checkout page.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
@@ -53,9 +54,7 @@ export class BagDrawer implements Panel {
     this.foot.addEventListener(
       "click",
       (event) => {
-        if ((event.target as Element).closest("[data-action=checkout]")) {
-          host.toast("Checkout is a demo — no payment was taken");
-        }
+        if ((event.target as Element).closest("[data-action=checkout]")) host.checkout();
       },
       { signal: host.signal },
     );
