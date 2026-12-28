@@ -19,6 +19,7 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Server-rendered shell from the API catalog (`GET /v1/catalog`), seed fallback | Implemented · Verified (build, browser) |
 | Slide choreography: 1150 ms clip-path wipe with seam, counter reels, wordmark, info lines | Implemented · Verified (browser) |
 | Navigation by arrows, keys (← →), drag, wheel, hint dots, index and search | Implemented · Verified (browser) |
+| Figures placed by each look's subject box, on the stage and in the index cards (every model the same size, feet on one line, tightly cropped images keep their heads) | Implemented · Verified (browser, Vitest) |
 | Hotspot tags with size chips, smart placement, fly-to-bag, count roll, toast | Implemented · Verified (browser) |
 | Toasts through goey-toast (lookbook and checkout), lifted clear of the bottom row | Implemented · Verified (browser) |
 | Quick view, bag drawer (qty, remove, totals, free-shipping note), add whole look | Implemented · Verified (browser) |
@@ -236,6 +237,13 @@ flowchart LR
 - **Toasts.** The engine stays free of React: it calls `options.notify(message, tone)`,
   which `Lookbook.tsx` maps to `notify()` in `src/lib/notify.ts`. `AppToaster` (root
   layout) hosts goey-toast with sounds off and Escape left to the panels.
+- **Figures.** `src/lib/lookbook/layout.ts` places every model by its look's subject box
+  (fractions of the image, set in the admin). On the stage the box is 80 % of the viewport
+  height with its bottom edge on the floor line at 90.5 % (phones: 60 % / 78 %). In the
+  index the box is 82 % of the card's figure area with its bottom at 90 %
+  (`computeCardFigure`), so a tightly cropped image keeps its head and every card shows the
+  model at the same size. A box that does not hug the model shows here: feet below the
+  floor shadow, or a model larger or smaller than the others.
 - **Currency.** The catalog's `settings.default_currency` is the first-visit currency; a
   stored choice wins. The API applies live daily rates to the catalog when it can and says
   so in `exchange_rates` (`live` with a date, or `stored`).
@@ -313,6 +321,14 @@ the summary toggle, empty-submit focus with the error toast 15 px above the pay 
 360 and 430), and card, cash on delivery, pickup-by-card and pay-at-pickup orders through
 to the confirmation and receipt.
 
+On 2026-12-28 a look with a tightly cropped 1060 × 1484 cut-out (model from the top edge
+to the bottom edge, subject box detected in the admin) was checked against the local stack.
+On the stage at 1920 × 937 its feet sat on the floor line (848 px, 90.5 %) with the head at
+98 px, and at 390 × 844 the feet sat at 658 px (78 %). In the index all six cards showed
+their models at the same size, the new one with its head inside the card. In fullscreen the
+1.14× focus zoom puts the top 0.6 % of the viewport (6 px at 937) out of view for every
+look. That is the specified zoom (origin 50 % 90 %) and is unchanged.
+
 Reduced motion was verified by unit test only. No assistive-technology run has been done
 yet (**Open Question**).
 
@@ -325,6 +341,7 @@ yet (**Open Question**).
 | Hydration warning about attributes on `<html>` | A browser extension injected them. `<html>` sets `suppressHydrationWarning` for that reason only. |
 | Port 3000 in use | Stop the other process, or run `pnpm exec next dev --port <n>`. |
 | "Test mode: only test cards are accepted" | The checkout accepts only the numbers in [Test cards](#test-cards). |
+| A model's feet sink below the floor shadow, or it looks larger or smaller than the others | The look's subject box does not hug the model. In the admin, open the look's Details tab, choose **Detect from image** (or draw the box), then **Save look**. |
 | Checkout says the bag is empty | The bag is per browser origin (`localStorage`): `localhost:3000` and the deployed site keep separate bags. |
 | A new script, font or browser-side request (or a plain-`http:` image) is blocked in production | The CSP does not allow it. Add the origin in `src/lib/security-headers.ts` and its test, or serve the image over HTTPS. |
 

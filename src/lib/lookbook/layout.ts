@@ -1,10 +1,11 @@
 /**
  * @file layout.ts
  * @description Pure figure-layout math: sizes and positions a cut-out image so its subject
- * stands at a fixed height with its feet on a fixed floor line, centred on the viewport.
+ * stands at a fixed height with its feet on a fixed floor line, centred on the viewport (the
+ * stage) or inside an index card.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
@@ -15,6 +16,16 @@ const RULES = {
   desktop: { subjectHeight: 0.8, feetLine: 0.905, maxSubjectWidth: 0.5 },
   phone: { subjectHeight: 0.6, feetLine: 0.78, maxSubjectWidth: 0.62 },
 } as const;
+
+/**
+ * Index cards: the subject's height and the feet line as fractions of the card's figure area.
+ * Every model then stands at the same size whatever the padding around it in the image, and
+ * a tightly cropped image keeps its head inside the card.
+ */
+export const INDEX_FIGURE = { subjectHeight: 0.82, feetLine: 0.9 } as const;
+
+/** A subject box shorter than this (fraction of the image) is treated as this tall. */
+const MIN_BOX_HEIGHT = 0.05;
 
 /** Subject bounding box as fractions of the image. */
 export interface SubjectBox {
@@ -73,6 +84,34 @@ export function computeFigureLayout(
   const top = rules.feetLine * viewportHeight - box.y1 * height;
   const left = viewportWidth / 2 - ((box.x0 + box.x1) / 2) * width;
   return { left, top, width, height, subjectWidth: boxWidth * width, isPhone };
+}
+
+/** Placement of a look image inside an index card, as fractions of the card's figure area. */
+export interface CardFigure {
+  /** Image height. */
+  height: number;
+  /** Image top edge (negative when the image starts above the card). */
+  top: number;
+  /** Horizontal centre of the subject within the image, used to centre it in the card. */
+  centreX: number;
+}
+
+/**
+ * Places a look image in an index card from its subject box, the way the stage does: the
+ * subject is {@link INDEX_FIGURE}`.subjectHeight` of the card tall with its feet on the feet
+ * line. Unlike a fixed zoom, this keeps the head of a tightly cropped image inside the card.
+ * @param box - Subject bounds within the image (fractions).
+ * @param rules - Subject height and feet line (defaults to {@link INDEX_FIGURE}).
+ * @returns Height, top and subject centre as fractions.
+ * @example
+ * computeCardFigure({ x0: 0.31, y0: 0, x1: 0.74, y1: 1 }); // { height: 0.82, top: 0.08, centreX: 0.525 }
+ */
+export function computeCardFigure(
+  box: SubjectBox,
+  rules: { subjectHeight: number; feetLine: number } = INDEX_FIGURE,
+): CardFigure {
+  const height = rules.subjectHeight / Math.max(box.y1 - box.y0, MIN_BOX_HEIGHT);
+  return { height, top: rules.feetLine - box.y1 * height, centreX: (box.x0 + box.x1) / 2 };
 }
 
 /**

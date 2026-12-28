@@ -1505,12 +1505,13 @@
   outline-offset: -1px;
 }
 
+/* Height and top come from the subject box (computeCardFigure in layout.ts). */
 .idx-fig img {
   position: absolute;
-  bottom: 0;
+  top: calc(var(--fig-top) * 100%);
   left: 50%;
   width: auto;
-  height: 112%;
+  height: calc(var(--fig-h) * 100%);
   transform: translateX(calc(var(--cx) * -100%));
   transform-origin: 50% 100%;
   transition:

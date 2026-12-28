@@ -3,13 +3,13 @@
  * @description Tests the figure-layout math against the specification's sizing rules.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
 import { describe, expect, it } from "vitest";
 
-import { computeFigureLayout, scaleAroundCentre } from "./layout";
+import { computeCardFigure, computeFigureLayout, INDEX_FIGURE, scaleAroundCentre } from "./layout";
 
 const ASPECT = 1744 / 2336;
 const LOOK_01 = { x0: 0.298, y0: 0.196, x1: 0.727, y1: 0.822 };
@@ -52,5 +52,29 @@ describe("scaleAroundCentre", () => {
     expect(scaleAroundCentre(500, 1000, 1.14)).toBe(500);
     expect(scaleAroundCentre(600, 1000, 1.5)).toBe(650);
     expect(scaleAroundCentre(400, 1000, 1)).toBe(400);
+  });
+});
+
+describe("computeCardFigure", () => {
+  it("stands every subject at the same height with its feet on the card's feet line", () => {
+    for (const box of [LOOK_01, { x0: 0.335, y0: 0.107, x1: 0.68, y1: 0.907 }]) {
+      const figure = computeCardFigure(box);
+      expect((box.y1 - box.y0) * figure.height).toBeCloseTo(INDEX_FIGURE.subjectHeight, 6);
+      expect(figure.top + box.y1 * figure.height).toBeCloseTo(INDEX_FIGURE.feetLine, 6);
+    }
+  });
+
+  it("keeps the head of a tightly cropped image inside the card", () => {
+    // A cut-out whose subject runs from the top edge to the bottom edge of the image.
+    const box = { x0: 0.3104, y0: 0.0013, x1: 0.7434, y1: 0.9946 };
+    const figure = computeCardFigure(box);
+    const headTop = figure.top + box.y0 * figure.height;
+    expect(headTop).toBeGreaterThan(0.05);
+    expect(figure.centreX).toBeCloseTo((box.x0 + box.x1) / 2, 6);
+  });
+
+  it("treats a degenerate box as a short one instead of dividing by zero", () => {
+    const figure = computeCardFigure({ x0: 0.4, y0: 0.5, x1: 0.6, y1: 0.5 });
+    expect(Number.isFinite(figure.height)).toBe(true);
   });
 });
