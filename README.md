@@ -126,7 +126,10 @@ storage.
 3. **Payment.** Credit or debit card in **test mode**, cash on delivery (delivery only) or pay
    at pickup (pickup only). Koko, Mintpay and Payzy (buy now, pay later) and Apple Pay,
    Google Pay and PayPal are listed as **under development**: they are `aria-disabled`
-   buttons that only show a toast. The coupon field is also a placeholder.
+   buttons that only show a toast. Each tile shows a generic line icon for its kind
+   (a payment calendar for buy now, pay later; a wallet for wallets), not the provider's
+   logo; official logos come with each provider's brand assets when it is integrated. The
+   coupon field is also a placeholder.
 4. **Confirm.** A 1.4 s simulated step shows a progress toast, then the bag is cleared, the
    card fields are emptied and the confirmation shows the order number and a receipt that
    prints, can be pulled down to tear off, and can be printed again.
@@ -155,11 +158,15 @@ when the order is confirmed.
 
 - The document still never scrolls. The checkout scrolls inside its own fixed container,
   with a sticky header.
-- At 900 px and wider the order summary is a sticky sidebar (360 px, 400 px from 1100 px);
-  below 900 px it collapses into a "Show order summary" bar above the form.
+- The header and page share one centred column up to 1440 px wide, so wide screens keep
+  space on both sides. The side padding is `--pad`, or 48 px from 1280 px.
+- At 900 px and wider the order summary is a sticky sidebar (360 px; 400 px from 1100 px;
+  440 px from 1280 px). Below 900 px it collapses into a "Show order summary" bar above
+  the form.
 - Two-up rows inside the form (delivery cards, field pairs, the payment tiles) follow the
   form's own width through container queries, so they stack beside the sidebar at
-  900–1099 px.
+  900–1099 px. The payment tiles place their icon beside the name once the form is 600 px
+  wide, and above it in narrower forms.
 - Inputs use 16 px text below 640 px so iOS does not zoom into them.
 
 ## Architecture

@@ -23,11 +23,20 @@ export interface PaymentOption {
   fulfilment: readonly Fulfilment[];
 }
 
+/** How an upcoming method pays: buy now, pay later in instalments, or a digital wallet. */
+export type UpcomingKind = "bnpl" | "wallet";
+
+/** The caption shown under each kind of upcoming method. */
+export const UPCOMING_KIND_LABEL: Record<UpcomingKind, string> = {
+  bnpl: "Buy now, pay later",
+  wallet: "Wallet",
+};
+
 /** A method shown for completeness but not built yet. */
 export interface UpcomingMethod {
   id: string;
   label: string;
-  kind: string;
+  kind: UpcomingKind;
 }
 
 /** Working payment options, in display order. */
@@ -52,14 +61,17 @@ export const PAYMENT_OPTIONS: readonly PaymentOption[] = [
   },
 ];
 
-/** Providers listed as under development (names only; no logos or integrations). */
+/**
+ * Providers listed as under development. Each shows a generic icon for its kind, not the
+ * provider's logo: official logos come with each provider's brand assets when it is integrated.
+ */
 export const UPCOMING_METHODS: readonly UpcomingMethod[] = [
-  { id: "koko", label: "Koko", kind: "Buy now, pay later" },
-  { id: "mintpay", label: "Mintpay", kind: "Buy now, pay later" },
-  { id: "payzy", label: "Payzy", kind: "Buy now, pay later" },
-  { id: "apple-pay", label: "Apple Pay", kind: "Wallet" },
-  { id: "google-pay", label: "Google Pay", kind: "Wallet" },
-  { id: "paypal", label: "PayPal", kind: "Wallet" },
+  { id: "koko", label: "Koko", kind: "bnpl" },
+  { id: "mintpay", label: "Mintpay", kind: "bnpl" },
+  { id: "payzy", label: "Payzy", kind: "bnpl" },
+  { id: "apple-pay", label: "Apple Pay", kind: "wallet" },
+  { id: "google-pay", label: "Google Pay", kind: "wallet" },
+  { id: "paypal", label: "PayPal", kind: "wallet" },
 ];
 
 /**
