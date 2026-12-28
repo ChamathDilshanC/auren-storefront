@@ -1,7 +1,8 @@
 /**
  * @file checkout-fields.tsx
- * @description Form building blocks of the checkout: compact numbered sections, labelled
- * text and select fields with inline errors, and radio cards. Inputs use 16 px text on phones so iOS
+ * @description Form building blocks of the checkout: numbered sections, labelled text and
+ * select fields with inline errors, and radio cards. Roomy by default; `compact:` tightens them
+ * on short desktop screens so the checkout fits without scrolling. Inputs use 16 px text on phones so iOS
  * does not zoom into them; errors are linked with `aria-describedby` and `aria-invalid`.
  * @author ChamathDilshanC
  * @created 2026-12-28
@@ -24,17 +25,19 @@ export interface SectionProps {
 }
 
 /**
- * A numbered checkout step with a heading. Compact, so the whole checkout fits one screen on
- * desktop.
+ * A numbered checkout step with a heading.
  * @param props - Anchor id, step number, title, optional aside and content.
  * @returns The section.
  */
 export function Section({ id, step, title, aside, children }: SectionProps) {
   return (
-    <section aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-3">
+    <section aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-4 compact:gap-3">
       <div className="flex min-h-6 items-center justify-between gap-4">
-        <h2 id={`${id}-title`} className="flex items-baseline gap-2.5 text-[15px] font-medium tracking-[-0.01em]">
-          <span className="text-[11.5px] font-normal text-soft tabular-nums">{String(step).padStart(2, "0")}</span>
+        <h2
+          id={`${id}-title`}
+          className="flex items-baseline gap-2.5 text-[17px] font-medium tracking-[-0.01em] compact:text-[15px]"
+        >
+          <span className="text-[12px] font-normal text-soft tabular-nums compact:text-[11.5px]">{String(step).padStart(2, "0")}</span>
           {title}
         </h2>
         {aside}
@@ -45,7 +48,7 @@ export function Section({ id, step, title, aside, children }: SectionProps) {
 }
 
 const CONTROL =
-  "h-10 w-full rounded-[2px] border bg-white px-3 text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#9a9a9a] focus:border-ink focus:ring-1 focus:ring-ink min-[640px]:text-[14px]";
+  "h-12 w-full rounded-[2px] border bg-white px-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#9a9a9a] focus:border-ink focus:ring-1 focus:ring-ink min-[640px]:text-[14px] compact:h-10 compact:px-3";
 
 interface FieldShellProps {
   id: string;
@@ -61,9 +64,9 @@ interface FieldShellProps {
 
 function FieldShell({ id, label, error, hint, optional, labelAside, className, children }: FieldShellProps) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5 compact:gap-1", className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-[12px] font-medium">
+        <label htmlFor={id} className="text-[12.5px] font-medium compact:text-[12px]">
           {label}
           {optional && <span className="font-normal text-soft"> (optional)</span>}
         </label>
@@ -203,7 +206,7 @@ export interface ChoiceCardProps {
 }
 
 /**
- * A compact radio option drawn as a card: radio, icon, title and aside on one row, the
+ * A radio option drawn as a card: radio, icon, title and aside on one row, the
  * description under it. The native radio stays in the DOM (visually hidden) so arrow keys,
  * labels and screen readers work as for any radio group.
  * @param props - Radio name/value, checked state, handler and the card's content.
@@ -215,11 +218,11 @@ export function ChoiceCard({ name, value, checked, onSelect, title, description,
     // a card with a short description to its neighbour's height.
     <div
       className={cn(
-        "flex flex-col rounded-[3px] border bg-white transition-[border-color,box-shadow] duration-200 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ink",
+        "@container flex flex-col rounded-[3px] border bg-white transition-[border-color,box-shadow] duration-200 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ink",
         checked ? "border-ink shadow-[inset_0_0_0_1px_var(--ink)]" : "border-black/15 hover:border-black/30",
       )}
     >
-      <label className="flex flex-1 cursor-pointer flex-col gap-1 px-3 py-2.5">
+      <label className="flex flex-1 cursor-pointer flex-col gap-1 px-4 py-3.5 compact:px-3 compact:py-2.5">
         <input
           type="radio"
           name={name}
@@ -238,12 +241,15 @@ export function ChoiceCard({ name, value, checked, onSelect, title, description,
           >
             <span className={cn("size-2 rounded-full bg-ink transition-transform duration-200", checked ? "scale-100" : "scale-0")} />
           </span>
-          {icon && <span className="shrink-0 text-ink">{icon}</span>}
-          <span className="min-w-0 flex-1 text-[13.5px] font-medium">{title}</span>
-          {aside && <span className="shrink-0 text-[12.5px] tabular-nums">{aside}</span>}
+          {/* A paired card narrower than 190 px drops its icon so the title stays on one line. */}
+          {icon && <span className="hidden shrink-0 text-ink @min-[190px]:inline-flex">{icon}</span>}
+          <span className="min-w-0 flex-1 text-[14px] font-medium compact:text-[13.5px]">{title}</span>
+          {aside && <span className="shrink-0 text-[13px] tabular-nums compact:text-[12.5px]">{aside}</span>}
         </span>
         {description && (
-          <span className="line-clamp-2 pl-7 text-[12px] leading-[1.45] text-soft">{description}</span>
+          <span className="line-clamp-2 pl-7 text-[12.5px] leading-[1.45] text-soft compact:text-[12px]">
+            {description}
+          </span>
         )}
       </label>
     </div>

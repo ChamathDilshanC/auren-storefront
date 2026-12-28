@@ -2,7 +2,8 @@
  * File: globals.css
  * Description: Tailwind base layer, AUREN design tokens and page-level rules (the document never
  *   scrolls: the lookbook is full-viewport and the checkout scrolls inside its own container;
- *   reduced-motion users get instant transitions).
+ *   reduced-motion users get instant transitions; `compact:` tightens the checkout on short
+ *   desktop screens).
  * Author: ChamathDilshanC
  * Created: 2026-12-24
  * Last Modified: 2026-12-28
@@ -13,6 +14,11 @@
 /* The storefront has one light theme. `dark:` utilities (from vendored components) apply only
    under an explicit .dark ancestor, which the app never sets, not on OS dark mode. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Short desktop screens (from 1100 px wide, under 900 px tall): the checkout tightens its
+   spacing so the whole page still fits without scrolling. Taller screens, tablets and phones
+   keep the roomy defaults. */
+@custom-variant compact (@media (min-width: 1100px) and (max-height: 899px));
 
 :root {
   --bg: #e4e4e4;
@@ -31,6 +37,14 @@
   --error: #d0312d;
   --ok: #17703c;
   --ok-bg: #edf7f0;
+}
+
+/* Phones on the checkout: toasts rise above the fixed pay bar (65 px tall) instead of covering
+   it on short screens. The toaster reads this through its offset (app-toaster.tsx). */
+@media (max-width: 899px) {
+  :root:has([data-pay-bar]) {
+    --toast-offset: 80px;
+  }
 }
 
 @theme inline {
