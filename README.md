@@ -46,8 +46,8 @@ One full-screen look instead of a grid. Every garment has a tag with its name an
 ![Two looks on screen at once, in the middle of a change](docs/features/browse.webp)
 
 **[Browse look by look](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#browse)**<br>
-The store opens on a full-screen look, not a grid. Drag, scroll or use the arrow keys, and the
-next look is uncovered like a curtain.
+Drag, scroll or use the arrow keys, and the next look is uncovered like a curtain while its name,
+number and total roll over.
 
 </td>
 </tr>
