@@ -3,22 +3,15 @@
  * @description Tests bag line operations, totals with the shipping rule and stored-bag parsing.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
 
 import { describe, expect, it } from "vitest";
 
-import {
-  addLine,
-  computeTotals,
-  countUnits,
-  MAX_LINE_QTY,
-  parseStoredBag,
-  pickDefaultSize,
-  removeLine,
-  setLineQty,
-} from "./bag";
+import { MAX_LINE_QTY } from "@/lib/catalog/availability";
+
+import { addLine, computeTotals, countUnits, parseStoredBag, removeLine, setLineQty } from "./bag";
 
 const products = new Map([
   ["trench", { price_usd: 1240 }],
@@ -80,12 +73,24 @@ describe("computeTotals", () => {
 });
 
 describe("parseStoredBag", () => {
-  const known = new Set(["trench", "runner"]);
+  const known = new Map([
+    ["trench", { sizes: ["S", "M", "L"] }],
+    ["runner", { sizes: ["S", "M", "L"] }],
+    ["boot", { sizes: ["41", "42"] }],
+  ]);
 
   it("returns an empty bag for missing or malformed data", () => {
     expect(parseStoredBag(null, known)).toEqual([]);
     expect(parseStoredBag("{not json", known)).toEqual([]);
     expect(parseStoredBag('{"productId":"trench"}', known)).toEqual([]);
+  });
+
+  it("drops sizes a product no longer comes in, such as a boot saved in M", () => {
+    const raw = JSON.stringify([
+      { productId: "boot", size: "M", qty: 1 },
+      { productId: "boot", size: "42", qty: 1 },
+    ]);
+    expect(parseStoredBag(raw, known)).toEqual([{ productId: "boot", size: "42", qty: 1 }]);
   });
 
   it("keeps valid lines, drops unknown products and bad quantities, clamps the rest", () => {
@@ -101,13 +106,5 @@ describe("parseStoredBag", () => {
       { productId: "trench", size: "M", qty: 2 },
       { productId: "runner", size: "L", qty: MAX_LINE_QTY },
     ]);
-  });
-});
-
-describe("pickDefaultSize", () => {
-  it("prefers M and falls back to the first size", () => {
-    expect(pickDefaultSize(["S", "M", "L"], "M")).toBe("M");
-    expect(pickDefaultSize(["40", "41"], "M")).toBe("40");
-    expect(pickDefaultSize([], "M")).toBe("M");
   });
 });

@@ -4,9 +4,11 @@
  * best-effort: storage can be unavailable (private browsing, quota) and the bag still works.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
+
+import type { Product } from "@/lib/catalog/types";
 
 import { addLine, type BagLine, parseStoredBag, removeLine, setLineQty } from "./bag";
 import { STORAGE_KEYS } from "./constants";
@@ -17,11 +19,11 @@ export class BagStore {
   private readonly listeners = new Set<() => void>();
 
   /**
-   * Restores the persisted bag, dropping lines for products that no longer exist.
-   * @param knownIds - Ids of published products.
+   * Restores the persisted bag, dropping lines whose product or size no longer exists.
+   * @param products - Published products by id.
    */
-  constructor(knownIds: ReadonlySet<string>) {
-    this.lines = parseStoredBag(readStorage(STORAGE_KEYS.bag), knownIds);
+  constructor(products: ReadonlyMap<string, Pick<Product, "sizes">>) {
+    this.lines = parseStoredBag(readStorage(STORAGE_KEYS.bag), products);
   }
 
   /** Current lines (do not mutate). */

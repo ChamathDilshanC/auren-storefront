@@ -2,14 +2,25 @@
  * @file normalize.ts
  * @description Validates untrusted catalog JSON at the API boundary and normalises it into the
  * storefront's `Catalog` shape (published content only, display order, active currencies, a
- * default currency that is always one of them).
+ * default currency that is always one of them). Payloads from before stock and drops existed
+ * stay valid: their products are untracked and always on sale.
  * @author ChamathDilshanC
  * @created 2026-12-24
  * @lastModified 2026-12-28
  * @module storefront/catalog
  */
 
-import type { Catalog, Currency, ExchangeRates, Look, Product, StoreSettings, TagSide } from "./types";
+import type {
+  Catalog,
+  Currency,
+  Drop,
+  ExchangeRates,
+  Look,
+  Product,
+  ShoeSize,
+  StoreSettings,
+  TagSide,
+} from "./types";
 
 type Json = Record<string, unknown>;
 
@@ -23,6 +34,10 @@ const byOrder = (a: { sort_order: number }, b: { sort_order: number }) => a.sort
 const BASE_CODE = "USD";
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Category of a product whose payload has none (the database default). */
+const DEFAULT_CATEGORY = "tops";
+
+const isTimestamp = (value: unknown): value is string => isString(value) && Number.isFinite(Date.parse(value));
 
 function parseSettings(raw: unknown): StoreSettings | null {
   if (!isObject(raw)) return null;
@@ -56,6 +71,45 @@ function parseCurrency(raw: unknown): Currency | null {
   return { code, symbol, rate, decimals, sort_order, is_active };
 }
 
+/** Reads the units of each offered size; a size the payload leaves out has none. */
+function parseStock(raw: unknown, sizes: readonly string[]): Record<string, number> | null {
+  if (!isObject(raw)) return null;
+  return Object.fromEntries(
+    sizes.map((size) => {
+      const units = raw[size];
+      return [size, isFiniteNumber(units) ? Math.max(0, Math.floor(units)) : 0];
+    }),
+  );
+}
+
+function parseDrop(raw: unknown): Drop | null {
+  if (!isObject(raw)) return null;
+  const { id, name, note, starts_at, ends_at, max_per_order } = raw;
+  if (!isString(id) || !isString(name) || !isTimestamp(starts_at)) return null;
+  // An unreadable end would silently turn a closing drop into an open-ended one.
+  if (ends_at !== null && ends_at !== undefined && !isTimestamp(ends_at)) return null;
+  return {
+    id,
+    name,
+    note: isString(note) ? note : "",
+    starts_at,
+    ends_at: ends_at ?? null,
+    max_per_order: isFiniteNumber(max_per_order) && max_per_order >= 1 ? Math.floor(max_per_order) : null,
+  };
+}
+
+function parseShoeSizes(guide: unknown): ShoeSize[] {
+  if (!isObject(guide) || !Array.isArray(guide.footwear)) return [];
+  return guide.footwear.flatMap((row: unknown) => {
+    if (!isObject(row) || !isString(row.eu)) return [];
+    const { eu, uk, us_men, us_women, foot_cm } = row;
+    if (!isFiniteNumber(uk) || !isFiniteNumber(us_men) || !isFiniteNumber(us_women) || !isFiniteNumber(foot_cm)) {
+      return [];
+    }
+    return [{ eu, uk, us_men, us_women, foot_cm }];
+  });
+}
+
 function parseProduct(raw: unknown, lookId: string): Product | null {
   if (!isObject(raw)) return null;
   const numbers = ["sort_order", "price_usd", "hotspot_x", "hotspot_y", "crop_zoom"] as const;
@@ -80,7 +134,11 @@ function parseProduct(raw: unknown, lookId: string): Product | null {
     description: raw.description as string,
     composition: raw.composition as string,
     fit_care: raw.fit_care as string,
+    category: isString(raw.category) ? raw.category : DEFAULT_CATEGORY,
     sizes: raw.sizes,
+    track_stock: raw.track_stock === true,
+    stock: raw.track_stock === true ? parseStock(raw.stock, raw.sizes) : null,
+    drop_id: isString(raw.drop_id) ? raw.drop_id : null,
     is_published: raw.is_published !== false,
   };
 }
@@ -121,7 +179,8 @@ function parseLook(raw: unknown): Look | null {
  * Validates and normalises catalog JSON. Malformed looks, products or currencies are dropped
  * individually; the whole payload is rejected only when the settings or the lists are missing
  * or when no published look remains (the lookbook needs at least one slide). A default
- * currency that is missing or not active becomes USD; `exchange_rates` defaults to stored.
+ * currency that is missing or not active becomes USD; `exchange_rates` defaults to stored,
+ * `drops` and `shoe_sizes` to empty.
  * @param raw - Parsed JSON from the API or the bundled seed.
  * @returns The normalised catalog, or `null` when the payload is unusable.
  */
@@ -146,6 +205,8 @@ export function normalizeCatalog(raw: unknown): Catalog | null {
     settings: { ...settings, default_currency: defaultCurrency },
     currencies,
     looks,
+    drops: Array.isArray(raw.drops) ? raw.drops.map(parseDrop).filter((drop): drop is Drop => drop !== null) : [],
+    shoe_sizes: parseShoeSizes(raw.size_guide),
     exchange_rates: parseExchangeRates(raw.exchange_rates),
   };
 }

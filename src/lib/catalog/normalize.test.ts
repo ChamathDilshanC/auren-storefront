@@ -1,7 +1,8 @@
 /**
  * @file normalize.test.ts
  * @description Tests boundary validation of catalog JSON: the seed, published-only filtering,
- * ordering, the default currency, exchange-rate metadata and rejection of unusable payloads.
+ * ordering, the default currency, exchange-rate metadata, stock, drops and shoe sizes (and
+ * payloads from before they existed), and rejection of unusable payloads.
  * @author ChamathDilshanC
  * @created 2026-12-24
  * @lastModified 2026-12-28
@@ -72,6 +73,41 @@ describe("normalizeCatalog", () => {
     raw.looks[0].products[0].price_usd = "free";
     const catalog = normalizeCatalog(raw);
     expect(catalog?.looks[0].products).toHaveLength(1);
+  });
+
+  it("keeps payloads from before stock and drops: untracked, always on sale", () => {
+    const old = clone(seed) as unknown as { looks: { products: Record<string, unknown>[] }[] };
+    delete old.looks[0].products[0].category;
+    const catalog = normalizeCatalog(old);
+    expect(catalog?.looks[0].products[0]).toMatchObject({ category: "tops", track_stock: false, stock: null, drop_id: null });
+    expect(catalog?.drops).toEqual([]);
+    expect(catalog?.shoe_sizes).toEqual([]);
+  });
+
+  it("reads stock for the offered sizes only and treats a missing size as sold out", () => {
+    const raw = clone(seed) as unknown as { looks: { products: Record<string, unknown>[] }[] };
+    Object.assign(raw.looks[0].products[0], { track_stock: true, stock: { S: 2, M: -1, XXL: 4 } });
+    Object.assign(raw.looks[0].products[1], { track_stock: true, stock: null });
+    const products = normalizeCatalog(raw)?.looks[0].products;
+    expect(products?.[0].stock).toEqual({ S: 2, M: 0, L: 0, XL: 0 });
+    // The API sends null when it could not read stock; the order itself is still checked.
+    expect(products?.[1].stock).toBeNull();
+  });
+
+  it("reads drops and shoe sizes, dropping malformed entries", () => {
+    const window = { id: "d1", name: "Drop 01", starts_at: "2026-12-28T10:00:00Z" };
+    const row = { eu: "42", uk: 8, us_men: 9, us_women: 10.5, foot_cm: 26.5 };
+    const catalog = normalizeCatalog({
+      ...clone(seed),
+      drops: [
+        { ...window, note: "One run.", ends_at: null, max_per_order: 2 },
+        { ...window, id: "d2", starts_at: "soon" },
+        { ...window, id: "d3", ends_at: "later" },
+      ],
+      size_guide: { categories: [], footwear: [row, { eu: "43" }] },
+    });
+    expect(catalog?.drops).toEqual([{ ...window, note: "One run.", ends_at: null, max_per_order: 2 }]);
+    expect(catalog?.shoe_sizes).toEqual([row]);
   });
 
   it("rejects payloads without settings, lists or any published look", () => {

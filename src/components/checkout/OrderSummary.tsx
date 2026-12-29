@@ -2,7 +2,8 @@
 
 /**
  * @file OrderSummary.tsx
- * @description The checkout's order summary: line items with crop thumbnails, a currency picker,
+ * @description The checkout's order summary: line items with crop thumbnails (and a fix for the
+ * ones that can no longer be ordered as they are), a currency picker,
  * the coupon field (under development), subtotal / delivery / total, the delivery saving, the
  * exchange-rate note and, from 900 px, the pay action. Sticky beside the form from 900 px; a
  * collapsible panel above it on phones, where the pay action moves to a fixed bar.
@@ -14,6 +15,7 @@
 
 import { type ReactNode, useId, useState } from "react";
 
+import { type LineIssue, lineKey } from "@/lib/catalog/availability";
 import type { Currency, ExchangeRates } from "@/lib/catalog/types";
 import type { Fulfilment, OrderLine, OrderTotals } from "@/lib/checkout/order";
 import { collabName, productName } from "@/lib/lookbook/format";
@@ -29,6 +31,10 @@ import { CropThumb } from "./crop-thumb";
 /** Props of {@link OrderSummary}. */
 export interface OrderSummaryProps {
   lines: OrderLine[];
+  /** Lines that cannot be ordered as they are, by line key. */
+  issues: ReadonlyMap<string, LineIssue>;
+  /** Sets a line to a quantity that can be ordered; 0 removes it. */
+  onFixLine: (line: OrderLine, qty: number) => void;
   totals: OrderTotals;
   fulfilment: Fulfilment;
   currency: Currency;
@@ -63,6 +69,8 @@ function readableDate(isoDate: string): string {
  */
 export function OrderSummary({
   lines,
+  issues,
+  onFixLine,
   totals,
   fulfilment,
   currency,
@@ -73,9 +81,14 @@ export function OrderSummary({
   action,
   className,
 }: OrderSummaryProps) {
-  const [open, setOpen] = useState(false);
+  // Null until the shopper decides: a problem with a line opens the panel by itself.
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const open = toggled ?? issues.size > 0;
   const [coupon, setCoupon] = useState("");
   const panelId = useId();
+  // The list scrolls, so lines that need a decision go to the top of it.
+  const issueOf = (line: OrderLine) => issues.get(lineKey({ productId: line.product.id, size: line.size }));
+  const sorted = [...lines].sort((a, b) => Number(Boolean(issueOf(b))) - Number(Boolean(issueOf(a))));
   const money = (usd: number) => formatUsdIn(usd, currency);
   const deliveryLabel = fulfilment === "pickup" ? "Store pickup" : "Delivery";
 
@@ -89,7 +102,7 @@ export function OrderSummary({
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setToggled(!open)}
         className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left min-[900px]:hidden"
       >
         <span className="flex items-center gap-2 text-[13px] font-medium">
@@ -134,29 +147,14 @@ export function OrderSummary({
         {/* A long bag scrolls inside the list on wide screens, so the total and pay button stay in view. */}
         <ul className="mt-4 flex flex-col divide-y divide-line min-[900px]:max-h-[184px] min-[900px]:overflow-y-auto min-[900px]:overscroll-contain compact:mt-3 compact:max-h-[140px]">
           {ready
-            ? lines.map((line) => (
-                <li
-                  key={`${line.product.id}:${line.size}`}
-                  className="flex gap-4 py-3 first:pt-0 compact:gap-3 compact:py-2.5"
-                >
-                  <CropThumb
-                    src={line.look.image_url}
-                    x={line.product.hotspot_x}
-                    y={line.product.hotspot_y}
-                    zoom={line.product.crop_zoom * FLY.zoomFactor}
-                    className="h-[72px] w-[56px] shrink-0 compact:h-[52px] compact:w-[42px]"
-                  />
-                  <div className="flex min-w-0 flex-1 flex-col gap-px leading-[1.35]">
-                    <p className="truncate text-[13.5px] font-medium compact:text-[13px]">{productName(line.product)}</p>
-                    <p className="truncate text-[12px] text-soft compact:text-[11.5px]">
-                      {collabName(line.look)} · {line.product.colour_name}
-                    </p>
-                    <p className="text-[12px] text-soft tabular-nums compact:text-[11.5px]">
-                      Size {line.size} · Qty {line.qty}
-                    </p>
-                  </div>
-                  <p className="shrink-0 text-[13.5px] text-blue tabular-nums compact:text-[13px]">{money(line.lineUsd)}</p>
-                </li>
+            ? sorted.map((line) => (
+                <SummaryLine
+                  key={lineKey({ productId: line.product.id, size: line.size })}
+                  line={line}
+                  issue={issueOf(line)}
+                  price={money(line.lineUsd)}
+                  onFix={(qty) => onFixLine(line, qty)}
+                />
               ))
             : [0, 1].map((key) => (
                 <li key={key} className="flex gap-4 py-3 first:pt-0 compact:gap-3 compact:py-2.5" aria-hidden="true">
@@ -241,6 +239,63 @@ export function OrderSummary({
         {action && <div className="mt-5 max-[899px]:hidden compact:mt-3.5">{action}</div>}
       </div>
     </aside>
+  );
+}
+
+/** Props of {@link SummaryLine}. */
+interface SummaryLineProps {
+  line: OrderLine;
+  /** Why the line cannot be ordered as it is, if so. */
+  issue: LineIssue | undefined;
+  /** The formatted line total. */
+  price: string;
+  /** Sets the quantity that can be ordered; 0 removes the line. */
+  onFix: (qty: number) => void;
+}
+
+/**
+ * One item of the order, with a one-click fix when stock or a drop no longer allows it.
+ * @param props - The line, its issue, its price and the fix handler.
+ * @returns The list item.
+ */
+function SummaryLine({ line, issue, price, onFix }: SummaryLineProps) {
+  return (
+    <li className="flex gap-4 py-3 first:pt-0 compact:gap-3 compact:py-2.5">
+      <CropThumb
+        src={line.look.image_url}
+        x={line.product.hotspot_x}
+        y={line.product.hotspot_y}
+        zoom={line.product.crop_zoom * FLY.zoomFactor}
+        className="h-[72px] w-[56px] shrink-0 compact:h-[52px] compact:w-[42px]"
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-px leading-[1.35]">
+        <p className="truncate text-[13.5px] font-medium compact:text-[13px]">{productName(line.product)}</p>
+        <p className="truncate text-[12px] text-soft compact:text-[11.5px]">
+          {collabName(line.look)} · {line.product.colour_name}
+        </p>
+        <p className="text-[12px] text-soft tabular-nums compact:text-[11.5px]">
+          Size {line.size} · Qty {line.qty}
+        </p>
+        {issue && (
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2.5 text-[12px] text-error compact:text-[11.5px]">
+            {issue.message}
+            <button
+              type="button"
+              onClick={() => onFix(issue.max)}
+              aria-label={
+                issue.max > 0
+                  ? `Change ${productName(line.product)}, size ${line.size}, to ${issue.max}`
+                  : `Remove ${productName(line.product)}, size ${line.size}`
+              }
+              className="-my-1.5 py-1.5 font-medium text-ink underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              {issue.max > 0 ? `Change to ${issue.max}` : "Remove"}
+            </button>
+          </p>
+        )}
+      </div>
+      <p className="shrink-0 text-[13.5px] text-blue tabular-nums compact:text-[13px]">{price}</p>
+    </li>
   );
 }
 

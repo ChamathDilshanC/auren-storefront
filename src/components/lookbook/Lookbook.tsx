@@ -196,6 +196,10 @@ export function Lookbook({ catalog }: LookbookProps) {
           <span className="mask">
             <span data-el="line-sizes">Size: {first.size_range}</span>
           </span>
+          {/* Filled by the engine: a countdown needs the shopper's clock, not the prerender's. */}
+          <span className="mask">
+            <span data-el="line-drop" />
+          </span>
         </p>
         <div className="info-total">
           <span className="mask">
@@ -206,7 +210,7 @@ export function Lookbook({ catalog }: LookbookProps) {
             type="button"
             data-el="add-look"
             data-cursor="Add look"
-            aria-label="Add every piece of this look to the bag in size M"
+            aria-label="Add every piece of this look to the bag"
           >
             <span aria-hidden="true">+</span>
           </button>

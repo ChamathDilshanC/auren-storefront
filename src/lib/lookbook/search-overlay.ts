@@ -4,9 +4,11 @@
  * grid of crop results that jump to their look and open its quick view.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-24
+ * @lastModified 2026-12-28
  * @module storefront/lookbook
  */
+
+import { saleNote } from "@/lib/catalog/availability";
 
 import { OUT } from "./constants";
 import { createCrop } from "./crop";
@@ -68,14 +70,15 @@ export class SearchOverlay implements Panel {
     const matches = filterEntries(this.entries, query);
     this.count.textContent = searchCounterText(matches.length, this.host.catalog.looks.length, query);
     this.grid.replaceChildren(
-      ...matches.map((entry) =>
-        h("button", {
+      ...matches.map((entry) => {
+        const note = saleNote(this.host.saleOf(entry.product));
+        return h("button", {
           className: "result",
           attrs: {
             type: "button",
             "data-cursor": "Open",
             "data-product": entry.product.id,
-            "aria-label": `${productName(entry.product)}, open quick view`,
+            "aria-label": `${productName(entry.product)}${note ? `, ${note.toLowerCase()}` : ""}, open quick view`,
           },
           children: [
             h("span", {
@@ -90,10 +93,16 @@ export class SearchOverlay implements Panel {
               ],
             }),
             h("span", { className: "result-name", text: productName(entry.product) }),
-            h("span", { className: "result-price", children: [this.host.price(entry.product.price_usd)] }),
+            h("span", {
+              className: "result-price",
+              children: [
+                this.host.price(entry.product.price_usd),
+                note && h("span", { className: "result-note", text: note }),
+              ],
+            }),
           ],
-        }),
-      ),
+        });
+      }),
     );
     const baseDelay = isOpening ? RESULT_REVEAL.delay : 0;
     [...this.grid.children].slice(0, RESULT_REVEAL.maxStaggered).forEach((result, i) =>

@@ -56,8 +56,38 @@ export interface Product {
   description: string;
   composition: string;
   fit_care: string;
+  /** Category key (`outerwear`, `footwear`, …); it decides how sizes are labelled. */
+  category: string;
   sizes: string[];
+  /** Whether the store counts units of this product. Untracked products never sell out. */
+  track_stock: boolean;
+  /** Units available per size, capped at the most one order may take; null when unlimited. */
+  stock: Record<string, number> | null;
+  /** The timed drop that releases this product, or null when it is always on sale. */
+  drop_id: string | null;
   is_published: boolean;
+}
+
+/** A timed, limited release. Its products can be ordered only from `starts_at` to `ends_at`. */
+export interface Drop {
+  id: string;
+  name: string;
+  note: string;
+  /** ISO timestamp. */
+  starts_at: string;
+  /** ISO timestamp, or null when the drop stays open until it sells out. */
+  ends_at: string | null;
+  /** Most units of each product per order, or null without a limit. */
+  max_per_order: number | null;
+}
+
+/** One EU shoe size with its equivalents and the foot length it fits. */
+export interface ShoeSize {
+  eu: string;
+  uk: number;
+  us_men: number;
+  us_women: number;
+  foot_cm: number;
 }
 
 /** One lookbook slide. `box_*` is the subject bounding box as image fractions. */
@@ -85,5 +115,8 @@ export interface Catalog {
   settings: StoreSettings;
   currencies: Currency[];
   looks: Look[];
+  drops: Drop[];
+  /** EU → UK, US and foot length, for the quick view's size guide; empty when not supplied. */
+  shoe_sizes: ShoeSize[];
   exchange_rates: ExchangeRates;
 }

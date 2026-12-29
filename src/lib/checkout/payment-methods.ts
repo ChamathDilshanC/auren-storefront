@@ -11,7 +11,7 @@
 
 import type { Fulfilment } from "./order";
 
-/** Payment methods that can complete a (demo) order. */
+/** Payment methods that can complete an order. */
 export type PaymentId = "card" | "cod" | "pickup";
 
 /** A selectable payment method. */

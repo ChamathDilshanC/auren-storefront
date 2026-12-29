@@ -1,7 +1,7 @@
 /**
  * @file order.test.ts
- * @description Tests order lines and totals for delivery and pickup, the free-delivery rule, the
- * saving, and order numbers.
+ * @description Tests order lines and totals for delivery and pickup, the free-delivery rule and
+ * the saving.
  * @author ChamathDilshanC
  * @created 2026-12-28
  * @lastModified 2026-12-28
@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeCatalog } from "@/lib/catalog/normalize";
 import seed from "@/lib/catalog/seed-catalog.json";
 
-import { buildOrderLines, computeOrderTotals, createOrderNumber, indexProducts } from "./order";
+import { buildOrderLines, computeOrderTotals, indexProducts } from "./order";
 
 const catalog = normalizeCatalog(seed)!;
 const products = indexProducts(catalog.looks);
@@ -80,13 +80,5 @@ describe("computeOrderTotals", () => {
       totalUsd: 0,
       toFreeDeliveryUsd: 0,
     });
-  });
-});
-
-describe("createOrderNumber", () => {
-  it("builds AUR-XXXX-XXXX from unambiguous characters", () => {
-    expect(createOrderNumber(() => 0)).toBe("AUR-AAAA-AAAA");
-    expect(createOrderNumber(() => 0.9999)).toBe("AUR-9999-9999");
-    expect(createOrderNumber()).toMatch(/^AUR-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
   });
 });

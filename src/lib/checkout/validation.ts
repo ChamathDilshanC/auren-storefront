@@ -51,6 +51,15 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE = /^\+?\d{7,15}$/;
 const POSTAL_CODE = /^[A-Za-z0-9][A-Za-z0-9 -]{1,8}[A-Za-z0-9]$/;
 
+/**
+ * Strips the formatting people type in phone numbers (spaces, dashes, brackets).
+ * @param phone - The typed number.
+ * @returns The bare number, for example "+94771234567".
+ */
+export function normalizePhone(phone: string): string {
+  return phone.replace(/[\s()-]/g, "");
+}
+
 const within = (value: string, min: number, max: number) => {
   const length = value.trim().length;
   return length >= min && length <= max;
@@ -67,8 +76,7 @@ export function validateContact(contact: ContactInput): FieldErrors<ContactInput
   if (!EMAIL.test(contact.email.trim()) || contact.email.trim().length > 254) {
     errors.email = "Enter a valid email address";
   }
-  // Spaces, dashes and brackets are formatting; the number itself is 7–15 digits.
-  if (!PHONE.test(contact.phone.replace(/[\s()-]/g, ""))) errors.phone = "Enter a phone number with 7–15 digits";
+  if (!PHONE.test(normalizePhone(contact.phone))) errors.phone = "Enter a phone number with 7–15 digits";
   return errors;
 }
 

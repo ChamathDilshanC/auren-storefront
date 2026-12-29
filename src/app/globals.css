@@ -45,6 +45,11 @@
   :root:has([data-pay-bar]) {
     --toast-offset: 80px;
   }
+
+  /* A refused order adds a note of up to three lines to the bar. */
+  :root:has([data-pay-bar] [role="alert"]) {
+    --toast-offset: 164px;
+  }
 }
 
 @theme inline {

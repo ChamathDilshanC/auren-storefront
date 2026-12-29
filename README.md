@@ -3,9 +3,10 @@
 The AUREN **interactive techwear lookbook**: one full-viewport slide per collaboration
 look, with a cut-out model on a seamless studio floor and frosted, shoppable hotspot tags.
 Slides change with a clip-path wipe. Quick view, bag, search, index, hold-to-zoom and
-fullscreen all run without the page ever scrolling. The bag leads to a demo **checkout**
-(`/checkout`) with delivery or store pickup, test-mode card, cash on delivery and pay at
-pickup, and an order confirmation with a printed, tear-off receipt.
+fullscreen all run without the page ever scrolling. Stock and timed drops show on the tags
+and in the quick view. The bag leads to a **checkout** (`/checkout`) with delivery or store
+pickup, test-mode card, cash on delivery and pay at pickup. Orders are saved through the API
+and take stock; the confirmation prints a tear-off receipt.
 
 Part of the [AUREN platform](https://github.com/ChamathDilshanC/auren), mounted at
 `apps/storefront`. The parent repository holds the requirements (`docs/PRD.md`),
@@ -24,9 +25,13 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Hotspot tags with size chips, smart placement, fly-to-bag, count roll, toast | Implemented · Verified (browser) |
 | Toasts through goey-toast (lookbook and checkout), lifted clear of the bottom row | Implemented · Verified (browser) |
 | Quick view, bag drawer (qty, remove, totals, free-shipping note), add whole look | Implemented · Verified (browser) |
+| Stock: sold-out sizes struck through, "Only n left", quantity limits in the bag, no buying past what is available | Implemented · Verified (browser, Vitest) |
+| Timed drops: a countdown on the look, the tag and the quick view, buying locked before the start and after the end, a limit per order | Implemented · Verified (browser, Vitest) |
+| Shoes in EU sizes with a UK / US / foot-length guide; a shoe size is always chosen by the shopper, never guessed | Implemented · Verified (browser, Vitest) |
 | Currencies with counting price transitions; bag and currency persisted in `localStorage` | Implemented · Verified (browser, Vitest) |
 | Store default currency (LKR in the seed) and live daily exchange rates supplied by the API | Implemented · Verified (browser, Vitest) |
 | Checkout: delivery or pickup, contact and address validation, order summary, currency switch | Implemented · Verified (browser, Vitest) |
+| Orders saved through `POST /api/orders`; a retry never places a second order; a refused order names the problem and offers the fix | Implemented · Verified (browser with the local API, Vitest) |
 | One-screen checkout on desktop (details · payment · summary with the pay button), roomy on tall screens and compact on short ones; fixed pay bar on phones | Implemented · Verified (browser at 2304, 1920, 1536, 1440, 1366, 1280, 1100, 1000, 430, 390 and 360 px) |
 | Payments: test-mode card (test numbers only), cash on delivery, pay at pickup; Koko, Mintpay, Payzy, Apple Pay, Google Pay and PayPal shown with their logos as under development | Implemented · Verified (browser, Vitest) |
 | Order confirmation with a printed, tear-off receipt (vendored Kokonut UI receipt printer) | Implemented · Verified (browser) |
@@ -52,7 +57,7 @@ Runtime dependencies besides Next.js and React (all MIT, versions pinned):
 
 - Node.js ≥ 20 (developed on 24) and pnpm 10 (`corepack enable`).
 - Optional: the AUREN API on port 8000 (`services/api`). Without it the storefront renders
-  the bundled seed catalog.
+  the bundled seed catalog and the checkout cannot take orders.
 
 ## Setup and run
 
@@ -69,7 +74,7 @@ intro loader.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `API_URL` | No | Base URL of the AUREN API, read on the server only. If it is unset, or the API fails or times out after 5 s, the bundled seed renders and the server logs one line. |
+| `API_URL` | For orders | Base URL of the AUREN API, read on the server only. If it is unset, or the API fails or times out after 5 s, the bundled seed renders and the server logs one line. Without it `POST /api/orders` answers 503 and the checkout says the store cannot take orders right now. |
 | `REVALIDATE_SECRET` | No | Shared secret for `POST /api/revalidate`, at least 32 characters (`openssl rand -hex 32`). Set the same value as the API's `STOREFRONT_REVALIDATE_SECRET`. Unset or shorter → the endpoint answers 404 and edits appear within the 15 s fallback instead. |
 
 The storefront holds no Supabase keys (parent ADR-0002). Its only secret is
@@ -97,9 +102,9 @@ bootstrap cannot carry a per-request nonce (Next.js CSP guide, "Without Nonces")
 never allowed. Development (`pnpm dev`) skips the CSP and `X-Frame-Options` so hot reload
 and iframe previews keep working. Strict-Transport-Security comes from the host (Vercel).
 
-The checkout and the toasts make no browser-side requests and load no third-party code, so
-the policy is unchanged for them (verified with a `securitypolicyviolation` listener on a
-production build). Adding a third-party script, font, or browser-side request means adding
+The checkout makes one browser-side request, to this site's own `/api/orders`, and neither
+it nor the toasts load third-party code, so `connect-src 'self'` is enough (verified with a
+`securitypolicyviolation` listener on a production build). Adding a third-party script, font, or browser-side request means adding
 its origin to the policy and to the unit test. Vercel's preview toolbar is blocked by this policy on preview
 deployments; production deployments do not inject it.
 
@@ -135,12 +140,62 @@ storage.
    development"**: they are `aria-disabled` buttons that only show a toast. The coupon field
    is also a placeholder.
 4. **Confirm.** The pay button sits in the order summary (a fixed bar on phones) and submits
-   the form through its `form` attribute. A 1.4 s simulated step shows a progress toast, then the bag is cleared, the
-   card fields are emptied and the confirmation shows the order number and a receipt that
-   prints, can be pulled down to tear off, and can be printed again.
+   the form through its `form` attribute. The order goes to the API while a progress toast
+   shows; then the bag is cleared, the card fields are emptied and the confirmation shows the
+   order number and a receipt that prints, can be pulled down to tear off, and can be printed
+   again. A line that can no longer be ordered as it is (sold out, fewer left, drop closed,
+   over the drop's limit) blocks the order, and the summary offers "Change to n" or "Remove".
 
-Nothing is sent anywhere: this is a demo with no order backend. The order number is made in
-the browser.
+### Placing an order
+
+```mermaid
+sequenceDiagram
+  participant B as Checkout (browser)
+  participant S as POST /api/orders (storefront)
+  participant API as AUREN API
+  B->>S: order without card data, with an idempotency key (20 s limit)
+  S->>API: POST /v1/orders, known fields only (12 s limit)
+  API-->>S: 201 number · 409 reason · 422
+  S->>S: expire the catalog after a sale or a stale-stock refusal
+  S-->>B: number, or a reason
+  B->>B: confirmation, or an alert and fresh stock (router.refresh)
+```
+
+- **What is sent:** the delivery method, the payment method, name, email, phone, the address
+  (delivery only), the currency, the total the shopper saw, and product id, size and quantity
+  per line. Card data is never part of it (`buildOrderRequest`, unit-tested). The API prices
+  the order from the catalog itself; the sent total only detects that a price has changed.
+- **Retries are safe.** `orderKeyFor` keeps the same idempotency key while the same order is
+  retried, so a lost answer cannot place it twice. When the outcome is unknown the checkout
+  says so ("We could not confirm your order") instead of claiming a failure.
+- **Refusals (409):** `insufficient_stock`, `product_unavailable`, `price_changed`,
+  `drop_not_started`, `drop_ended` and `drop_limit`. `describeFailure` turns each into a
+  sentence that names the piece.
+- **Responses of `/api/orders`:** 201 `{"number", "created_at"}` · 400 unreadable or over
+  20 KB · 409 as above · 422 `invalid` · 502 `unconfirmed` · 503 `unavailable` · 405 for
+  other methods. All are `no-store`, and the logs never contain shopper data.
+- **No payment is taken.** Cards run in test mode, and the store sees the payment method only.
+- **Known limit:** the endpoint has no rate limit of its own. In production add a Vercel
+  Firewall rate-limit rule for `POST /api/orders` here and `POST /v1/orders` on the API.
+
+## Stock, sizes and drops
+
+`src/lib/catalog/availability.ts` holds every rule, as pure functions that the lookbook, the
+bag and the checkout share. The API checks all of them again when an order is placed.
+
+| Rule | Behaviour |
+|---|---|
+| Stock not tracked (`track_stock: false`) | Every offered size can be bought |
+| Stock tracked | A size with 0 left is struck through and disabled. With 3 or fewer left the quick view says "Only n left" |
+| Published stock | The API caps it at 10, which is also the most units of one line |
+| Drop not started | A countdown shows; adding is disabled and unlocks by itself at the start time |
+| Drop live / ended | Live: normal buying up to `max_per_order` units of the product across its sizes. Ended: "Drop ended", not for sale |
+| Default size | M, or the closest size that is available, for letter sizes. Footwear has no default: the shopper picks a size |
+| Bag from an earlier visit | Sizes that are no longer offered are dropped; lines over the limit stay with a message |
+
+Countdowns use the browser's clock and update once a second; the API decides by its own
+clock. The size guide (EU, UK, US men, US women, foot length) comes with the catalog, so it
+needs no extra request.
 
 ### Payment logos
 
@@ -189,7 +244,7 @@ when the order is confirmed.
   The page fills the height under the header and centres in it, so tall screens frame it
   with even space. Measured with two items in the bag: no scrolling at 2304 × 1029 (a
   1536 px screen at 67 % zoom), 1920 × 937, 1536 × 864, 1440 × 900, 1366 × 657 and
-  1280 × 720. At 1100 × 700 about 35 px scroll. Inline errors after a failed submit can add a
+  1280 × 720. At 1100 × 700 about 23 px scroll. Inline errors after a failed submit can add a
   little scroll.
 - The summary's item list scrolls inside itself past two items, so the total and pay
   button stay in view.
@@ -200,8 +255,10 @@ when the order is confirmed.
   wide. Delivery and payment options stack as a list, and pair up only on tablets
   (900–1099 px) and on compact screens once the column is 340 px wide. A paired option
   narrower than 190 px hides its icon so the title stays on one line.
-- On phones, toasts sit above the fixed pay bar: the checkout sets `--toast-offset` (80 px)
-  through `:root:has([data-pay-bar])`, and the toaster reads it.
+- On phones, toasts sit above the fixed pay bar: the checkout sets `--toast-offset` (80 px,
+  or 164 px while the bar shows an alert) through `:root:has([data-pay-bar])`, and the toaster
+  reads it.
+- On phones the summary opens by itself when a line has a problem.
 - The back link and **Use test card** have padded hit areas of at least 24 px.
 - Inputs use 16 px text below 640 px so iOS does not zoom into them.
 
@@ -219,7 +276,11 @@ flowchart LR
   E -->|"checkout()"| K["app/checkout/page.tsx<br/>(server)"]
   K -->|getCatalog| C
   K --> CO["components/checkout/Checkout.tsx<br/>(client)"]
-  CO --> CL["lib/checkout<br/>cards · order · validation<br/>payment-methods"]
+  CO --> CL["lib/checkout<br/>cards · order · validation<br/>payment-methods · order-request"]
+  CO -->|"send-order"| O["app/api/orders/route.ts<br/>(server)"]
+  O -->|"POST /v1/orders"| API
+  M --- AV["lib/catalog/availability.ts<br/>stock · drops · sizes"]
+  CL --- AV
   L -. "notify()" .-> T["lib/notify.ts<br/>goey-toast"]
   CO -. "notify()" .-> T
 ```
@@ -273,6 +334,9 @@ sequenceDiagram
   bearer token with `REVALIDATE_SECRET` in constant time (`src/lib/catalog/revalidate.ts`)
   and expires the `catalog` tag at once (`expire: 0`). The next visitor waits for fresh
   data instead of receiving the old page, and later visitors get the cached copy.
+- **After an order.** `POST /api/orders` expires the same tag after a sale, and after a
+  refusal that proves the cached stock wrong. A route handler cannot refresh a page that is
+  already open, so the checkout also calls `router.refresh()`.
 - **Fallback.** If the call is lost, `revalidate: 15` refreshes the catalog in the
   background and `expire: 300` caps how old a page can ever be. `stale: 300` keeps the
   catalog in the App Shell (a lower value turns the page dynamic).
@@ -288,7 +352,7 @@ sequenceDiagram
 ```text
 src/
 ├── app/                  layout (Inter Tight, metadata, toaster), page, checkout/, tokens,
-│                         api/revalidate (catalog refresh route handler)
+│                         api/revalidate (catalog refresh), api/orders (places orders)
 ├── assets/payment-logos/ Koko, Mintpay and Payzy logos (PNG, 64 px tall)
 ├── components/
 │   ├── lookbook/         Lookbook.tsx (client shell) + lookbook.css (choreography)
@@ -296,10 +360,11 @@ src/
 │   ├── ui/               vendored Kokonut UI receipt printer (MIT; changes listed in its header)
 │   └── app-toaster.tsx   the goey-toast host
 └── lib/
-    ├── catalog/          types, normalise, server loader, refresh auth, bundled seed
-    ├── checkout/         pure checkout rules: cards, order totals, validation, payment methods
+    ├── catalog/          types, normalise, availability rules, server loader, refresh auth, bundled seed
+    ├── checkout/         checkout rules: cards, order totals, validation, payment methods, order requests
     ├── lookbook/         engine + controllers + pure modules (*.test.ts beside them)
     ├── notify.ts         toast helpers (notify, under development, progress)
+    ├── use-now.ts        the current time as React state (null while prerendering)
     ├── use-stored-value.ts  localStorage as an external store (cross-tab)
     ├── utils.ts          cn() class helper
     └── security-headers.ts  response headers and CSP for next.config.ts
@@ -311,7 +376,8 @@ src/
 |---|---|
 | ← / → , arrow buttons, wheel, drag (≥ threshold) | Previous / next look (wraps) |
 | Hint dots, index card, search result | Jump to a look |
-| Tag hover / tap, size chip, `+` | Size chips; add one piece; add the whole look in size M |
+| Tag hover / tap, size chip | Show the size chips; add one piece |
+| `+` | Add every available piece of the look in size M (or the closest), then open the quick view of the shoes to choose a size |
 | Press and hold on the model (200 ms) | Zoom lens, 2.4× |
 | `F` | Toggle fullscreen |
 | `Esc` | Close the open menu or panel, then leave fullscreen |
@@ -326,6 +392,8 @@ src/
 - Checkout: native radios inside the option cards (arrow keys work), labels on every field,
   errors linked with `aria-describedby` and `aria-invalid`, focus moved to the first invalid
   field, and focus moved to the confirmation heading after an order.
+- Sold-out sizes are `disabled` buttons with "sold out" in their name, not only struck
+  through. A refused order is announced through `role="alert"` beside the pay button.
 - `prefers-reduced-motion` collapses every WAAPI animation and timer delay to zero
   (`Motion` in `src/lib/lookbook/dom.ts`). A CSS override covers the stylesheet animations.
 
@@ -373,6 +441,16 @@ On 2026-12-28 fullscreen was checked at 2304 × 1113: the head sat 5.5 % (61 px)
 top edge and the feet at 93.6 %, and leaving fullscreen restored the normal stage. Fullscreen
 scales the stage 1.1× around 60.5 % of the height (`FULLSCREEN_*` in `constants.ts`).
 
+On 2026-12-28 stock, drops and saved orders were checked in Chrome against the local API and
+database. At 2304 px: the drop countdown on the look, tag and quick view, a locked drop, a
+sold-out size, "Only 2 left", the per-order limit, the shoe size guide and the whole-look
+flow. In the checkout: an order that another shopper had just made impossible was refused,
+showed the fresh stock and was placed after "Change to 1"; the request held no card data; an
+offline attempt said the order could not be confirmed. The production build placed a pickup
+order with no `securitypolicyviolation` event. 390, 360 and 820 px were checked in
+same-origin iframes: no horizontal overflow, the title in the same place on every look, and
+the toast clear of the alert in the pay bar. The one-screen sizes above were measured again.
+
 Reduced motion was verified by unit test only. No assistive-technology run has been done
 yet (**Open Question**).
 
@@ -387,6 +465,9 @@ yet (**Open Question**).
 | Port 3000 in use | Stop the other process, or run `pnpm exec next dev --port <n>`. |
 | "Test mode: only test cards are accepted" | The checkout accepts only the numbers in [Test cards](#test-cards). |
 | A model's feet sink below the floor shadow, or it looks larger or smaller than the others | The look's subject box does not hug the model. In the admin, open the look's Details tab, choose **Detect from image** (or draw the box), then **Save look**. |
+| "The store cannot take orders right now" | `API_URL` is unset on the storefront. The lookbook still works from the bundled seed. |
+| "We could not confirm your order" | The API did not answer in time. Trying again is safe: the same order is never placed twice. The server log shows `[orders]` lines without shopper data. |
+| A size is sold out but the store has it | Stock is tracked for that product and no units are left. Receive stock in the admin, or turn tracking off for the product. |
 | Checkout says the bag is empty | The bag is per browser origin (`localStorage`): `localhost:3000` and the deployed site keep separate bags. |
 | A new script, font or browser-side request (or a plain-`http:` image) is blocked in production | The CSP does not allow it. Add the origin in `src/lib/security-headers.ts` and its test, or serve the image over HTTPS. |
 
