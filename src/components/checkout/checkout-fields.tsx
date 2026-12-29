@@ -1,12 +1,13 @@
 /**
  * @file checkout-fields.tsx
  * @description Form building blocks of the checkout: numbered sections, labelled text and
- * select fields with inline errors, and radio cards. Roomy by default; `compact:` tightens them
- * on short desktop screens so the checkout fits without scrolling. Inputs use 16 px text on phones so iOS
- * does not zoom into them; errors are linked with `aria-describedby` and `aria-invalid`.
+ * select fields with inline errors, and radio options in one ruled group whose chosen row can
+ * open to show its details. Every size comes from the `--co-*` tokens in globals.css, which grow
+ * with the screen. Inputs use 16 px text on phones so iOS does not zoom into them; errors are
+ * linked with `aria-describedby` and `aria-invalid`.
  * @author ChamathDilshanC
  * @created 2026-12-28
- * @lastModified 2026-12-28
+ * @lastModified 2026-12-29
  * @module storefront/components/checkout
  */
 
@@ -19,75 +20,61 @@ export interface SectionProps {
   id: string;
   step: number;
   title: string;
-  /** Right-aligned extra in the heading row (a badge or action). */
-  aside?: ReactNode;
   children: ReactNode;
 }
 
 /**
  * A numbered checkout step with a heading.
- * @param props - Anchor id, step number, title, optional aside and content.
+ * @param props - Anchor id, step number, title and content.
  * @returns The section.
  */
-export function Section({ id, step, title, aside, children }: SectionProps) {
+export function Section({ id, step, title, children }: SectionProps) {
   return (
-    <section aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-4 compact:gap-3">
-      <div className="flex min-h-6 items-center justify-between gap-4">
-        <h2
-          id={`${id}-title`}
-          className="flex items-baseline gap-2.5 text-[17px] font-medium tracking-[-0.01em] compact:text-[15px]"
-        >
-          <span className="text-[12px] font-normal text-soft tabular-nums compact:text-[11.5px]">{String(step).padStart(2, "0")}</span>
-          {title}
-        </h2>
-        {aside}
-      </div>
+    <section aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-(--co-gap-field)">
+      <h2
+        id={`${id}-title`}
+        className="flex items-baseline gap-3 text-(length:--co-title) leading-[1.35] font-medium tracking-[-0.015em]"
+      >
+        <span className="text-(length:--co-small) font-normal tracking-normal text-soft tabular-nums">
+          {String(step).padStart(2, "0")}
+        </span>
+        {title}
+      </h2>
       {children}
     </section>
   );
 }
 
 const CONTROL =
-  "h-12 w-full rounded-[2px] border bg-white px-3.5 text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#9a9a9a] focus:border-ink focus:ring-1 focus:ring-ink min-[640px]:text-[14px] compact:h-10 compact:px-3";
+  "h-(--co-control) w-full rounded-[3px] border bg-white px-(--co-option-x) text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#9a9a9a] focus:border-ink focus:ring-1 focus:ring-ink min-[640px]:text-(length:--co-text)";
 
 interface FieldShellProps {
   id: string;
   label: string;
   error?: string;
-  hint?: ReactNode;
   optional?: boolean;
-  /** A small action at the right of the label row (outside the label). */
-  labelAside?: ReactNode;
   className?: string;
   children: ReactNode;
 }
 
-function FieldShell({ id, label, error, hint, optional, labelAside, className, children }: FieldShellProps) {
+function FieldShell({ id, label, error, optional, className, children }: FieldShellProps) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5 compact:gap-1", className)}>
-      <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-[12.5px] font-medium compact:text-[12px]">
-          {label}
-          {optional && <span className="font-normal text-soft"> (optional)</span>}
-        </label>
-        {labelAside}
-      </div>
+    <div className={cn("flex min-w-0 flex-col gap-(--co-gap-label)", className)}>
+      <label htmlFor={id} className="self-start text-(length:--co-small) leading-[1.4] font-medium">
+        {label}
+        {optional && <span className="font-normal text-soft"> (optional)</span>}
+      </label>
       {children}
-      {error ? (
-        <p id={`${id}-error`} className="text-[11.5px] text-error">
+      {error && (
+        <p id={`${id}-error`} className="text-(length:--co-small) leading-[1.4] text-error">
           {error}
         </p>
-      ) : hint ? (
-        <p id={`${id}-hint`} className="text-[11.5px] text-soft">
-          {hint}
-        </p>
-      ) : null}
+      )}
     </div>
   );
 }
 
-const describedBy = (id: string, error?: string, hint?: ReactNode) =>
-  error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+const describedBy = (id: string, error?: string) => (error ? `${id}-error` : undefined);
 
 /** Props of {@link TextField}. */
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value" | "id"> {
@@ -96,17 +83,14 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   value: string;
   onValueChange: (value: string) => void;
   error?: string;
-  hint?: ReactNode;
   optional?: boolean;
-  /** A small action at the right of the label row, such as "Use test card". */
-  labelAside?: ReactNode;
   /** Content drawn inside the right edge of the input (for example a card brand). */
   trailing?: ReactNode;
 }
 
 /**
- * A labelled, controlled text input with an inline error or hint.
- * @param props - Field id, label, value, change handler, messages and native input attributes.
+ * A labelled, controlled text input with an inline error.
+ * @param props - Field id, label, value, change handler, error and native input attributes.
  * @returns The field.
  */
 export function TextField({
@@ -115,23 +99,13 @@ export function TextField({
   value,
   onValueChange,
   error,
-  hint,
   optional,
-  labelAside,
   trailing,
   className,
   ...input
 }: TextFieldProps) {
   return (
-    <FieldShell
-      id={id}
-      label={label}
-      error={error}
-      hint={hint}
-      optional={optional}
-      labelAside={labelAside}
-      className={className}
-    >
+    <FieldShell id={id} label={label} error={error} optional={optional} className={className}>
       <div className="relative">
         <input
           {...input}
@@ -139,11 +113,11 @@ export function TextField({
           value={value}
           onChange={(event) => onValueChange(event.target.value)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(id, error, hint)}
+          aria-describedby={describedBy(id, error)}
           className={cn(CONTROL, error ? "border-error" : "border-black/15 hover:border-black/30", trailing && "pr-20")}
         />
         {trailing && (
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">{trailing}</span>
+          <span className="pointer-events-none absolute inset-y-0 right-(--co-option-x) flex items-center">{trailing}</span>
         )}
       </div>
     </FieldShell>
@@ -176,7 +150,7 @@ export function SelectField({ id, label, value, options, onValueChange, error, c
           onChange={(event) => onValueChange(event.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(id, error)}
-          className={cn(CONTROL, "appearance-none pr-9", error ? "border-error" : "border-black/15 hover:border-black/30")}
+          className={cn(CONTROL, "appearance-none pr-10", error ? "border-error" : "border-black/15 hover:border-black/30")}
         >
           {options.map((option) => (
             <option key={option} value={option}>
@@ -184,74 +158,103 @@ export function SelectField({ id, label, value, options, onValueChange, error, c
             </option>
           ))}
         </select>
-        <Chevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2" />
+        <Chevron className="pointer-events-none absolute top-1/2 right-(--co-option-x) -translate-y-1/2" />
       </div>
     </FieldShell>
   );
 }
 
-/** Props of {@link ChoiceCard}. */
-export interface ChoiceCardProps {
+/** Props of {@link OptionGroup}. */
+export interface OptionGroupProps {
+  /** What the options choose, for screen readers. */
+  legend: string;
+  /** Extra grid classes, for example columns on short screens. */
+  className?: string;
+  /** {@link OptionRow} items. */
+  children: ReactNode;
+}
+
+/**
+ * One ruled box of radio options. The hairlines are the group's own background showing through
+ * 1 px gaps, so they are right whether the options sit in rows or side by side.
+ * @param props - Legend, grid classes and options.
+ * @returns The group.
+ */
+export function OptionGroup({ legend, className, children }: OptionGroupProps) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">{legend}</legend>
+      <div className={cn("grid gap-px overflow-hidden rounded-[4px] border border-black/15 bg-black/15 bg-clip-padding", className)}>
+        {children}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Props of {@link OptionRow}. */
+export interface OptionRowProps {
   name: string;
   value: string;
   checked: boolean;
   onSelect: (value: string) => void;
   title: string;
-  /** A second line under the title (text or logos); long text is clamped to two lines. */
+  /** A second line under the title; long text is clamped to two lines. */
   description?: ReactNode;
   /** A small icon before the title. */
   icon?: ReactNode;
-  /** Right-aligned detail in the title row, such as a price or badge. */
+  /** Right-aligned detail in the title row, such as a price or logos. */
   aside?: ReactNode;
+  /** What choosing this option asks for or explains; shown inside the row while it is chosen. */
+  children?: ReactNode;
 }
 
 /**
- * A radio option drawn as a card: radio, icon, title and aside on one row, the
- * description under it. The native radio stays in the DOM (visually hidden) so arrow keys,
- * labels and screen readers work as for any radio group.
- * @param props - Radio name/value, checked state, handler and the card's content.
- * @returns The card.
+ * A radio option of an {@link OptionGroup}. The native radio stays in the DOM (visually hidden)
+ * so arrow keys, labels and screen readers work as for any radio group. The chosen row is tinted
+ * and its radio filled.
+ * @param props - Radio name/value, checked state, handler and the row's content.
+ * @returns The row.
  */
-export function ChoiceCard({ name, value, checked, onSelect, title, description, icon, aside }: ChoiceCardProps) {
+export function OptionRow({ name, value, checked, onSelect, title, description, icon, aside, children }: OptionRowProps) {
   return (
-    // The focus ring sits on the whole card, and the label fills it, because grid rows stretch
-    // a card with a short description to its neighbour's height.
-    <div
-      className={cn(
-        "@container flex flex-col rounded-[3px] border bg-white transition-[border-color,box-shadow] duration-200 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ink",
-        checked ? "border-ink shadow-[inset_0_0_0_1px_var(--ink)]" : "border-black/15 hover:border-black/30",
-      )}
-    >
-      <label className="flex flex-1 cursor-pointer flex-col gap-1 px-4 py-3.5 compact:px-3 compact:py-2.5">
+    <div className={cn("@container flex flex-col transition-colors duration-200", checked ? "bg-paper" : "bg-white")}>
+      <label
+        // Leaving a field can show its error and move this row down. Keeping the focus until the
+        // click has landed stops the row from slipping away between mouse down and mouse up.
+        onMouseDown={(event) => event.preventDefault()}
+        className={cn(
+          "flex flex-1 cursor-pointer flex-col gap-1 rounded-[3px] px-(--co-option-x) py-(--co-option-y) transition-colors duration-200 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-2 has-[input:focus-visible]:outline-ink",
+          !checked && "hover:bg-black/[0.02]",
+        )}
+      >
         <input
           type="radio"
           name={name}
           value={value}
           checked={checked}
           onChange={() => onSelect(value)}
-          className="peer sr-only"
+          className="sr-only"
         />
-        <span className="flex min-h-6 items-center gap-2.5">
+        <span className="flex min-h-6 items-center gap-3">
           <span
             aria-hidden="true"
             className={cn(
-              "grid size-[18px] shrink-0 place-items-center rounded-full border transition-colors",
-              checked ? "border-ink" : "border-black/30",
+              "grid size-[18px] shrink-0 place-items-center rounded-full border transition-colors duration-200",
+              checked ? "border-ink bg-ink" : "border-black/30 bg-white",
             )}
           >
-            <span className={cn("size-2 rounded-full bg-ink transition-transform duration-200", checked ? "scale-100" : "scale-0")} />
+            <span className={cn("size-1.5 rounded-full bg-white transition-transform duration-200", checked ? "scale-100" : "scale-0")} />
           </span>
-          {/* A paired card narrower than 190 px drops its icon so the title stays on one line. */}
-          {icon && <span className="hidden shrink-0 text-ink @min-[190px]:inline-flex">{icon}</span>}
-          <span className="min-w-0 flex-1 text-[14px] font-medium compact:text-[13.5px]">{title}</span>
-          {aside && <span className="shrink-0 text-[13px] tabular-nums compact:text-[12.5px]">{aside}</span>}
+          {/* A paired option narrower than 230 px drops its icon so the title stays on one line. */}
+          {icon && <span className="hidden shrink-0 text-ink @min-[230px]:inline-flex">{icon}</span>}
+          <span className="min-w-0 flex-1 text-(length:--co-text) leading-[1.4] font-medium">{title}</span>
+          {aside && <span className="shrink-0 text-(length:--co-text) tabular-nums">{aside}</span>}
         </span>
         {description && (
-          <span className="line-clamp-2 pl-7 text-[12.5px] leading-[1.45] text-soft compact:text-[12px]">
-            {description}
-          </span>
+          <span className="line-clamp-3 pl-[30px] text-(length:--co-small) leading-[1.5] text-soft">{description}</span>
         )}
       </label>
+      {checked && children && <div className="px-(--co-option-x) pt-1 pb-(--co-option-x)">{children}</div>}
     </div>
   );
 }

@@ -32,7 +32,7 @@ In particular, ADR-0003 covers the imperative lookbook engine.
 | Store default currency (LKR in the seed) and live daily exchange rates supplied by the API | Implemented · Verified (browser, Vitest) |
 | Checkout: delivery or pickup, contact and address validation, order summary, currency switch | Implemented · Verified (browser, Vitest) |
 | Orders saved through `POST /api/orders`; a retry never places a second order; a refused order names the problem and offers the fix | Implemented · Verified (browser with the local API, Vitest) |
-| One-screen checkout on desktop (details · payment · summary with the pay button), roomy on tall screens and compact on short ones; fixed pay bar on phones | Implemented · Verified (browser at 2304, 1920, 1536, 1440, 1366, 1280, 1100, 1000, 430, 390 and 360 px) |
+| One-screen checkout on desktop (contact and delivery · payment · summary with the pay button) whose type and spacing grow with the screen; fixed pay bar on phones | Implemented · Verified (browser at 2304, 1920, 1536, 1440, 1366, 1280, 1100, 1000, 820, 390 and 360 px) |
 | Payments: test-mode card (test numbers only), cash on delivery, pay at pickup; Koko, Mintpay, Payzy, Apple Pay, Google Pay and PayPal shown with their logos as under development | Implemented · Verified (browser, Vitest) |
 | Order confirmation with a printed, tear-off receipt (vendored Kokonut UI receipt printer) | Implemented · Verified (browser) |
 | Hold-to-zoom lens (200 ms, 2.4×), fullscreen (`F`), custom cursor, `?rec` mode, intro loader | Implemented · Verified (browser) |
@@ -129,16 +129,19 @@ renders the client `Checkout`. It is marked `noindex`. The bag and currency come
 so the page stays in step with other tabs. Every price comes from the catalog, never from
 storage.
 
-1. **Delivery method.** Delivery (the store's shipping fee, free over the threshold) or store
-   pickup (free; the summary shows the saving).
-2. **Contact and address.** Validated on submit and then live. The first invalid field
-   takes focus and an error toast appears.
+1. **Contact.** Email, name and phone. A field is checked when the shopper leaves it (an
+   empty one only on submit), then live while they correct it. On submit the first invalid
+   field takes focus and an error toast appears.
+2. **Delivery.** Delivery (the store's shipping fee, free over the threshold) with its
+   address, or store pickup (free; the summary shows the saving). The option shows the first
+   sentence of the store's shipping note; the lookbook's quick view shows all of it.
 3. **Payment.** Card in **test mode** (Visa, Mastercard and Amex logos; the detected
    network's logo shows in the number field), cash on delivery (delivery only) or pay at
-   pickup (pickup only). Koko, Mintpay and Payzy (buy now, pay later) and Apple Pay, Google
-   Pay and PayPal are shown with their logos under **"More ways to pay · Under
-   development"**: they are `aria-disabled` buttons that only show a toast. The coupon field
-   is also a placeholder.
+   pickup (pickup only). The chosen option opens in place: the card fields sit inside the
+   Card option. Koko, Mintpay and Payzy (buy now, pay later) and Apple Pay, Google Pay and
+   PayPal are one quiet row of small logos under **"More ways to pay · Under
+   development"**: they are `aria-disabled` buttons that only show a toast. **Add a coupon
+   code** opens the coupon field, which is also a placeholder.
 4. **Confirm.** The pay button sits in the order summary (a fixed bar on phones) and submits
    the form through its `form` attribute. The order goes to the API while a progress toast
    shows; then the bag is cleared, the card fields are emptied and the confirmation shows the
@@ -231,30 +234,33 @@ when the order is confirmed.
 
 - The document still never scrolls. The checkout scrolls inside its own fixed container,
   with a sticky header.
-- The header (64 px, 56 px when compact: back link, "Checkout", test-mode pill) and page
-  share one centred column up to 1440 px wide. The side padding is `--pad`, or 48 px from
-  1280 px.
-- **Two sizing tiers.** The checkout is roomy by default: 48 px inputs, 17 px section
-  titles, wide gaps and a 56 px desktop pay button. On short desktop screens (from 1100 px
-  wide and under 900 px tall) the `compact:` variant in `globals.css` tightens it to 40 px
-  inputs, 15 px titles and smaller gaps, so it still fits without scrolling. Phones and
-  tablets always get the roomy sizing.
-- **From 1100 px everything fits one screen:** delivery and contact, payment, and the order
-  summary with the pay button sit in three columns (summary 360 px, 380 px from 1280 px).
-  The page fills the height under the header and centres in it, so tall screens frame it
-  with even space. Measured with two items in the bag: no scrolling at 2304 × 1029 (a
-  1536 px screen at 67 % zoom), 1920 × 937, 1536 × 864, 1440 × 900, 1366 × 657 and
-  1280 × 720. At 1100 × 700 about 23 px scroll. Inline errors after a failed submit can add a
+- The header (back link, "Checkout", test-mode pill) and page share one centred column with
+  up to 1560 px of content.
+- **One set of sizes that grows with the screen.** `.checkout` in `globals.css` defines
+  `--co-room`, the height a desktop window has to spare above 657 px (0 to 380 px, held back
+  on narrow windows). Type, inputs, gaps, the summary and thumbnails (`--co-*`) all grow with
+  it: inputs from 40 to 55 px, section titles from 16 to 22 px, column gaps from 36 to 88 px.
+  Phones and tablets use a fixed 200 px. Add a size there, not in a component.
+- **From 1100 px everything fits one screen:** contact and delivery, payment, and the order
+  summary with the pay button sit in three columns that start at a fixed distance from the
+  header, so changing an option never moves the page. The confirmation and the empty bag are
+  centred instead. Measured with two items in the bag: no scrolling at 2304 × 1029 (a 1536 px
+  screen at 67 % zoom), 1920 × 937, 1536 × 864, 1536 × 730, 1440 × 789, 1366 × 657 and
+  1280 × 720. At 1100 × 700 about 55 px scroll. Inline errors after a failed submit can add a
   little scroll.
+- `compact:` (from 1100 px wide and under 960 px tall) only puts the two delivery options side
+  by side, which saves the row that would make the page scroll, and trims the bottom padding.
 - The summary's item list scrolls inside itself past two items, so the total and pay
-  button stay in view.
+  button stay in view. A line's price sits beside its size, so a long rupee price never cuts
+  the product name off.
 - 900–1099 px: the form (one column) scrolls beside a sticky summary that holds the pay
   button. Below 900 px the summary collapses into a "Show order summary" bar above the
   form and the pay button moves to a fixed bar at the bottom.
 - Each form column is a size container: field pairs sit two-up once the column is 280 px
-  wide. Delivery and payment options stack as a list, and pair up only on tablets
-  (900–1099 px) and on compact screens once the column is 340 px wide. A paired option
-  narrower than 190 px hides its icon so the title stays on one line.
+  wide (name and phone stay full width on phones). Delivery and payment options are rows of
+  one ruled box; only the delivery options pair up, on tablets (900–1099 px) and on compact
+  screens once the column is 340 px wide. A paired option narrower than 230 px hides its icon
+  so the title stays on one line.
 - On phones, toasts sit above the fixed pay bar: the checkout sets `--toast-offset` (80 px,
   or 164 px while the bar shows an alert) through `:root:has([data-pay-bar])`, and the toaster
   reads it.
@@ -389,7 +395,7 @@ src/
 - Slide changes are announced through a polite live region. goey-toast announces toasts
   through its own visually hidden `role="status"` region (errors through `role="alert"`).
 - All controls are real buttons with visible focus.
-- Checkout: native radios inside the option cards (arrow keys work), labels on every field,
+- Checkout: native radios inside the option rows (arrow keys work), labels on every field,
   errors linked with `aria-describedby` and `aria-invalid`, focus moved to the first invalid
   field, and focus moved to the confirmation heading after an order.
 - Sold-out sizes are `disabled` buttons with "sold out" in their name, not only struck
@@ -417,13 +423,14 @@ cleared in other tabs, and the lookbook's add-to-bag toasts. Desktop (2304 px) w
 in the window; 390, 640 and 900 px in same-origin iframes, with no horizontal overflow. A
 production build showed no `securitypolicyviolation` event during the whole flow.
 
-Later on 2026-12-28 the spacing tiers were checked in same-origin iframes (two items in the
-bag) at 2304 × 1029, 1920 × 937, 1536 × 864, 1440 × 900, 1366 × 657, 1280 × 720,
-1100 × 700, 1000 × 700, 430 × 932, 390 × 844 and 360 × 740. There was no horizontal
-overflow, and option titles stayed on one line. Phones (390 × 844) were also checked for
-the summary toggle, empty-submit focus with the error toast 15 px above the pay bar (also at
-360 and 430), and card, cash on delivery, pickup-by-card and pay-at-pickup orders through
-to the confirmation and receipt.
+On 2026-12-29 the reworked checkout was checked in Chrome with `pnpm dev` and the local API.
+Same-origin iframes with two items in the bag at 2300 × 1104, 2304 × 1029, 1920 × 1080,
+1920 × 937, 1536 × 864, 1536 × 730, 1440 × 900, 1440 × 789, 1366 × 657, 1280 × 720,
+1100 × 700, 1000 × 800, 820 × 1100, 390 × 844 and 360 × 740 showed no horizontal overflow, and
+no scrolling from 1280 px wide. In the window (2304 px): an error on leaving the email
+field, all errors and the focus on submit, the opened coupon field, delivery and pickup, a
+test-card order and pay-at-pickup orders through to the confirmation, the empty bag, the
+refusal message without an API, and both option groups by keyboard.
 
 On 2026-12-28 a look with a tightly cropped 1060 × 1484 cut-out (model from the top edge
 to the bottom edge, subject box detected in the admin) was checked against the local stack.

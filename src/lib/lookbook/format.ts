@@ -3,7 +3,7 @@
  * @description Pure copy helpers for the lookbook: names, counters, labels and look totals.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-28
+ * @lastModified 2026-12-29
  * @module storefront/lookbook
  */
 
@@ -80,6 +80,15 @@ export function detailZoomLabel(zoom: number): string {
  */
 export function chipColumns(count: number, perRow: number): number {
   return Math.max(1, Math.ceil(count / Math.ceil(count / perRow)));
+}
+
+/**
+ * The first sentence of a longer note, for places with room for one line of it.
+ * @param text - Running text.
+ * @returns Everything up to the first full stop that a new sentence follows, or all of it.
+ */
+export function firstSentence(text: string): string {
+  return /^[\s\S]*?[.!?](?=\s+[A-Z])/.exec(text.trim())?.[0] ?? text.trim();
 }
 
 /**

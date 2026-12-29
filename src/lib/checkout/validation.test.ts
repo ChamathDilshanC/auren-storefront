@@ -1,10 +1,10 @@
 /**
  * @file validation.test.ts
  * @description Tests contact, address and whole-checkout validation, including the failure
- * messages and which field gets focus first.
+ * messages, which field gets focus first and which errors show before an order is tried.
  * @author ChamathDilshanC
  * @created 2026-12-28
- * @lastModified 2026-12-28
+ * @lastModified 2026-12-29
  * @module storefront/checkout
  */
 
@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   type CheckoutForm,
+  errorsToShow,
   firstInvalidField,
   hasErrors,
   validateAddress,
@@ -76,9 +77,21 @@ describe("validateCheckout", () => {
     expect(
       firstInvalidField(validateCheckout({ ...FORM, address: { ...ADDRESS, city: "" }, card: EMPTY_CARD }, NOW)),
     ).toBe("address-city");
-    expect(firstInvalidField(validateCheckout({ ...FORM, contact: { ...CONTACT, email: "x" } }, NOW))).toBe(
+    // Email is the first field on the page, before the name.
+    expect(firstInvalidField(validateCheckout({ ...FORM, contact: { ...CONTACT, fullName: "", email: "x" } }, NOW))).toBe(
       "contact-email",
     );
+  });
+
+  it("shows only the errors of fields the shopper has left", () => {
+    const errors = validateCheckout({ ...FORM, contact: { ...CONTACT, email: "x", phone: "" }, card: EMPTY_CARD }, NOW);
+    expect(errorsToShow(errors, new Set())).toEqual({ contact: {}, address: {}, card: {} });
+    expect(errorsToShow(errors, new Set(["contact-email", "contact-fullName"]))).toEqual({
+      contact: { email: "Enter a valid email address" },
+      address: {},
+      card: {},
+    });
+    expect(Object.keys(errorsToShow(errors, new Set(["card-number"])).card)).toEqual(["number"]);
   });
 
   it("checks the card number before the name on the card, as the form shows them", () => {

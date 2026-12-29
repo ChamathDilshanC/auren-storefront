@@ -3,7 +3,7 @@
  * @description Tests the lookbook copy helpers.
  * @author ChamathDilshanC
  * @created 2026-12-24
- * @lastModified 2026-12-28
+ * @lastModified 2026-12-29
  * @module storefront/lookbook
  */
 
@@ -14,6 +14,7 @@ import {
   collabCaps,
   collabName,
   detailZoomLabel,
+  firstSentence,
   lookTotalUsd,
   pad2,
   positionsLabel,
@@ -56,5 +57,14 @@ describe("format helpers", () => {
     expect(detailZoomLabel(2.6)).toBe("DETAIL · 300%");
     expect(detailZoomLabel(3.4)).toBe("DETAIL · 400%");
     expect(detailZoomLabel(3)).toBe("DETAIL · 300%");
+  });
+
+  it("keeps the first whole sentence of a note", () => {
+    expect(firstSentence("Express shipping in 2–4 days, insured. Free returns within 30 days.")).toBe(
+      "Express shipping in 2–4 days, insured.",
+    );
+    expect(firstSentence(" Ships from approx. 2.5 kg. ")).toBe("Ships from approx. 2.5 kg.");
+    expect(firstSentence("No full stop")).toBe("No full stop");
+    expect(firstSentence("")).toBe("");
   });
 });

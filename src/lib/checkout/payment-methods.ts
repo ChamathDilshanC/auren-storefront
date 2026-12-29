@@ -5,7 +5,7 @@
  * cannot be selected.
  * @author ChamathDilshanC
  * @created 2026-12-28
- * @lastModified 2026-12-28
+ * @lastModified 2026-12-29
  * @module storefront/checkout
  */
 
@@ -18,7 +18,6 @@ export type PaymentId = "card" | "cod" | "pickup";
 export interface PaymentOption {
   id: PaymentId;
   label: string;
-  description: string;
   /** Fulfilment methods it works with. */
   fulfilment: readonly Fulfilment[];
 }
@@ -47,19 +46,16 @@ export const PAYMENT_OPTIONS: readonly PaymentOption[] = [
   {
     id: "card",
     label: "Card",
-    description: "Test cards only",
     fulfilment: ["delivery", "pickup"],
   },
   {
     id: "cod",
     label: "Cash on delivery",
-    description: "Pay the courier in cash",
     fulfilment: ["delivery"],
   },
   {
     id: "pickup",
     label: "Pay at pickup",
-    description: "Cash or card at the store",
     fulfilment: ["pickup"],
   },
 ];
