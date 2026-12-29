@@ -1,10 +1,11 @@
 /**
  * @file validation.ts
  * @description Validation of the checkout form: contact and delivery-address fields, plus the
- * card fields when paying by card. Messages are short, specific and shown under each field.
+ * card fields when paying by card. Messages are short, specific and shown under each field, once
+ * the shopper has left it or tried to order.
  * @author ChamathDilshanC
  * @created 2026-12-28
- * @lastModified 2026-12-28
+ * @lastModified 2026-12-29
  * @module storefront/checkout
  */
 
@@ -137,8 +138,8 @@ export function validateCheckout(form: CheckoutForm, now: Date): CheckoutErrors 
 
 /** Field order on the page, used to focus the first invalid field. */
 const FIELD_ORDER: readonly (readonly [keyof CheckoutErrors, string])[] = [
-  ["contact", "fullName"],
   ["contact", "email"],
+  ["contact", "fullName"],
   ["contact", "phone"],
   ["address", "line1"],
   ["address", "line2"],
@@ -171,4 +172,21 @@ export function firstInvalidField(errors: CheckoutErrors): string | null {
     if ((errors[group] as Record<string, string | undefined>)[field]) return fieldId(group, field);
   }
   return null;
+}
+
+/**
+ * Keeps the errors of the fields the shopper has finished with, so nobody is told off for a
+ * field they have not reached yet.
+ * @param errors - Checkout errors.
+ * @param finished - Element ids of the fields that were filled in and left.
+ * @returns The errors to show.
+ */
+export function errorsToShow(errors: CheckoutErrors, finished: ReadonlySet<string>): CheckoutErrors {
+  const keep = <T extends object>(group: keyof CheckoutErrors, fields: T): T =>
+    Object.fromEntries(Object.entries(fields).filter(([field]) => finished.has(fieldId(group, field)))) as T;
+  return {
+    contact: keep("contact", errors.contact),
+    address: keep("address", errors.address),
+    card: keep("card", errors.card),
+  };
 }

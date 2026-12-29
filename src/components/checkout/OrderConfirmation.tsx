@@ -6,7 +6,7 @@
  * the Kokonut receipt printer, which prints the order's receipt (pull it down to tear it off).
  * @author ChamathDilshanC
  * @created 2026-12-28
- * @lastModified 2026-12-28
+ * @lastModified 2026-12-29
  * @module storefront/components/checkout
  */
 
@@ -61,8 +61,8 @@ export function OrderConfirmation({ order, storeName }: OrderConfirmationProps) 
   ];
 
   return (
-    <div className="grid items-start gap-12 min-[900px]:grid-cols-[minmax(0,1fr)_auto] min-[1100px]:gap-20">
-      <div className="max-w-[560px]">
+    <div className="grid items-start gap-12 min-[900px]:grid-cols-[minmax(0,1fr)_auto] min-[1100px]:grid-cols-[minmax(0,600px)_auto] min-[1100px]:justify-center min-[1100px]:gap-[calc(var(--co-gap-column)*1.5)]">
+      <div className="max-w-[600px]">
         <span className="grid size-11 place-items-center rounded-full bg-ok-bg text-ok">
           <CheckIcon className="size-5" />
         </span>
@@ -75,14 +75,14 @@ export function OrderConfirmation({ order, storeName }: OrderConfirmationProps) 
           <br />
           Your order is confirmed.
         </h1>
-        <p className="mt-4 text-[14px] leading-[1.6] text-soft">
+        <p className="mt-4 text-(length:--co-text) leading-[1.6] text-soft">
           The store has your order. Payments run in test mode, so no money was taken. Your receipt is printing
           now: pull it down to tear it off.
         </p>
 
-        <dl className="mt-8 divide-y divide-line border-y border-line text-[13.5px]">
+        <dl className="mt-8 divide-y divide-line border-y border-line text-(length:--co-text)">
           {details.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-6 py-3.5">
+            <div key={label} className="flex justify-between gap-6 py-(--co-option-y)">
               <dt className="shrink-0 text-soft">{label}</dt>
               <dd className={label === "Total" ? "text-right font-semibold text-blue tabular-nums" : "text-right"}>
                 {value}
@@ -93,7 +93,7 @@ export function OrderConfirmation({ order, storeName }: OrderConfirmationProps) 
 
         <Link
           href="/"
-          className="mt-8 inline-flex h-[52px] items-center justify-center rounded-[2px] bg-ink px-8 text-[13.5px] font-medium text-white transition-colors duration-300 hover:bg-[#2a2a2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="mt-8 inline-flex h-[52px] items-center justify-center rounded-[3px] bg-ink px-8 text-[13.5px] font-medium text-white transition-colors duration-300 hover:bg-[#2a2a2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           Continue shopping
         </Link>

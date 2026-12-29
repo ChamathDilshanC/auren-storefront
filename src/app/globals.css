@@ -2,11 +2,11 @@
  * File: globals.css
  * Description: Tailwind base layer, AUREN design tokens and page-level rules (the document never
  *   scrolls: the lookbook is full-viewport and the checkout scrolls inside its own container;
- *   reduced-motion users get instant transitions; `compact:` tightens the checkout on short
- *   desktop screens).
+ *   reduced-motion users get instant transitions), and the checkout's sizes, which grow with
+ *   the screen (`--co-*`).
  * Author: ChamathDilshanC
  * Created: 2026-12-24
- * Last Modified: 2026-12-28
+ * Last Modified: 2026-12-29
  */
 
 @import "tailwindcss";
@@ -15,10 +15,9 @@
    under an explicit .dark ancestor, which the app never sets, not on OS dark mode. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Short desktop screens (from 1100 px wide, under 900 px tall): the checkout tightens its
-   spacing so the whole page still fits without scrolling. Taller screens, tablets and phones
-   keep the roomy defaults. */
-@custom-variant compact (@media (min-width: 1100px) and (max-height: 899px));
+/* Desktop screens under 960 px tall: the delivery options sit side by side, which saves the
+   row that would make the checkout scroll. Sizes are not set here; see `.checkout`. */
+@custom-variant compact (@media (min-width: 1100px) and (max-height: 959px));
 
 :root {
   --bg: #e4e4e4;
@@ -37,6 +36,36 @@
   --error: #d0312d;
   --ok: #17703c;
   --ok-bg: #edf7f0;
+}
+
+/* Checkout sizes. `--co-room` is the height a desktop screen has to spare beyond the smallest
+   laptop the page must fit (657 px): 0 to 380 px, held back on narrow windows. Type, controls
+   and gaps all grow with it, so a laptop needs no scrolling and a large or zoomed-out screen
+   gets larger type and real whitespace instead of a small form in an empty page. Phones and
+   tablets scroll, so they use one comfortable size. */
+.checkout {
+  --co-room: 200px;
+  --co-text: calc(14px + var(--co-room) * 0.0053); /* 14–16 */
+  --co-small: calc(12px + var(--co-room) * 0.0045); /* 12–13.7 */
+  --co-title: calc(16px + var(--co-room) * 0.0158); /* 16–22 */
+  --co-control: calc(40px + var(--co-room) * 0.0395); /* 40–55 */
+  --co-gap-label: calc(5px + var(--co-room) * 0.008); /* 5–8 */
+  --co-gap-field: calc(12px + var(--co-room) * 0.029); /* 12–23 */
+  --co-gap-section: calc(28px + var(--co-room) * 0.079); /* 28–58 */
+  --co-gap-column: calc(36px + var(--co-room) * 0.137); /* 36–88 */
+  --co-option-x: calc(14px + var(--co-room) * 0.021); /* 14–22 */
+  --co-option-y: calc(9px + var(--co-room) * 0.021); /* 9–17 */
+  --co-panel: calc(20px + var(--co-room) * 0.053); /* 20–40 */
+  --co-summary: calc(340px + var(--co-room) * 0.263); /* 340–440 */
+  --co-thumb: calc(58px + var(--co-room) * 0.079); /* 58–88 tall; at least the three text lines beside it */
+  --co-header: calc(56px + var(--co-room) * 0.042); /* 56–72 */
+  --co-top: calc(24px + var(--co-room) * 0.09); /* 24–58 */
+}
+
+@media (min-width: 1100px) {
+  .checkout {
+    --co-room: clamp(0px, min(100vh - 657px, (100vw - 1000px) * 0.55), 380px);
+  }
 }
 
 /* Phones on the checkout: toasts rise above the fixed pay bar (65 px tall) instead of covering
