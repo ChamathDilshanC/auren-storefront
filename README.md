@@ -4,6 +4,8 @@
 
 **The AUREN lookbook: shop the look, not the grid.**
 
+[![Latest release](https://img.shields.io/github/v/release/ChamathDilshanC/auren-storefront?label=release&color=0d0d0d)](https://github.com/ChamathDilshanC/auren-storefront/releases/latest)
+
 [Visit the store](https://auren.chamathdilshan.com) · [Feature tour](#feature-tour) · [Setup](#setup-and-run) · [Architecture](#architecture)
 
 </div>
