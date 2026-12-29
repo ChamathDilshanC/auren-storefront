@@ -1,4 +1,16 @@
+<div align="center">
+
 # auren-storefront
+
+**The AUREN lookbook: shop the look, not the grid.**
+
+[Visit the store](https://auren.chamathdilshan.com) · [Feature tour](#feature-tour) · [Setup](#setup-and-run) · [Architecture](#architecture)
+
+</div>
+
+https://github.com/user-attachments/assets/8d0dece3-3ce1-4f76-81f0-b704ba8dc30b
+
+<p align="center"><sub>The storefront and its admin panel in 2 minutes 19 seconds. The player starts muted; turn the sound on for the music.</sub></p>
 
 The AUREN **interactive techwear lookbook**: one full-viewport slide per collaboration
 look, with a cut-out model on a seamless studio floor and frosted, shoppable hotspot tags.
@@ -12,6 +24,149 @@ Part of the [AUREN platform](https://github.com/ChamathDilshanC/auren), mounted 
 `apps/storefront`. The parent repository holds the requirements (`docs/PRD.md`),
 architecture (`docs/ARCHITECTURE.md`), design system (`docs/DESIGN_SYSTEM.md`) and ADRs.
 In particular, ADR-0003 covers the imperative lookbook engine.
+
+## Feature tour
+
+What a shopper sees, feature by feature. Each title opens the longer explanation in the parent
+repository's [feature tour](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md).
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+![A full-screen look with a price tag on each garment](docs/features/look.webp)
+
+**[The look](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#the-look)**<br>
+One full-screen look instead of a grid. Every garment has a tag with its name and price, and
+**+** adds the whole look to the bag.
+
+</td>
+<td width="50%" valign="top">
+
+![Two looks on screen at once, in the middle of a change](docs/features/browse.webp)
+
+**[Browse look by look](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#browse)**<br>
+Drag, scroll or use the arrow keys, and the next look is uncovered like a curtain while its name,
+number and total roll over.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![All ten looks on one screen](docs/features/index.webp)
+
+**[Index](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#index)**<br>
+The grid button shows the whole collection on one screen. Click a card to go straight to that
+look.
+
+</td>
+<td width="50%" valign="top">
+
+![The word denim typed in large letters with three results](docs/features/search.webp)
+
+**[Search](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#search)**<br>
+Results narrow with every letter. Click one and the store moves to its look and opens the
+garment.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![A tag on a pair of jeans opened to show its sizes](docs/features/tags.webp)
+
+**[Shop from the tag](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#shop-from-the-tag)**<br>
+Point at a garment's tag and its sizes unfold. Click one and the piece flies into the bag.
+
+</td>
+<td width="50%" valign="top">
+
+![The quick view of a denim shirt with colours, sizes and an add button](docs/features/quick-view.webp)
+
+**[Quick view](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#quick-view)**<br>
+Click the tag for a close-up, the description, colours and sizes, without leaving the look.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![A round lens showing the weave of the denim](docs/features/zoom.webp)
+
+**[Hold to zoom](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#zoom)**<br>
+Press and hold on a look. A round lens magnifies the fabric 2.4 times and follows the pointer.
+
+</td>
+<td width="50%" valign="top">
+
+![EU shoe sizes beside a UK, US and foot-length table](docs/features/sizes.webp)
+
+**[Shoe sizes](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#shoe-sizes)**<br>
+EU sizes with the matching UK and US size and foot length. Shoes never get a guessed size.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![The bag with two garments and the totals](docs/features/bag.webp)
+
+**[Bag](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#bag)**<br>
+Quantities, delivery fee and total in one drawer. The bag is still there on the next visit in
+the same browser.
+
+</td>
+<td width="50%" valign="top">
+
+![The same jeans priced in rupees, dollars, euros and yen](docs/features/currencies.webp)
+
+**[Currencies](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#currencies)**<br>
+Rupees by default, with dollars, euros, pounds and yen at the day's exchange rate. Every price
+counts to its new value.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![A look whose tags count down to the opening of a drop](docs/features/drop.webp)
+
+**[Timed drops](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#timed-drops)**<br>
+A countdown shows until the release opens. Buying then unlocks by itself, with a limit per
+order.
+
+</td>
+<td width="50%" valign="top">
+
+![The one-screen checkout](docs/features/checkout.webp)
+
+**[One-screen checkout](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#checkout)**<br>
+Contact, delivery, payment and total on one page. Cards run in test mode, so no money is taken.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+![The confirmation page with a printed receipt](docs/features/receipt.webp)
+
+**[Receipt](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#receipt)**<br>
+The confirmation prints a paper-style receipt. Pull it down to tear it off, or print another.
+
+</td>
+<td width="50%" valign="top">
+
+![Three phones showing the store](docs/features/phones.webp)
+
+**[Made for phones](https://github.com/ChamathDilshanC/auren/blob/main/docs/FEATURES.md#phones)**<br>
+The same store on a small screen: swipe the looks, tap a garment, add it to the bag.
+
+</td>
+</tr>
+</table>
+
+<sub>Filmed on the live store on 29 December 2026. The shopper and the order are invented.</sub>
 
 ## Capabilities
 
